@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>老残游记 · 灵魂商业版 (v3.2 Final Stable)</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@300;500;700&family=Ma+Shan+Zheng&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        :root {
+            --bg-paper: #f5f2e8; --ink: #2b2b2b; --cinnabar: #c53d3d; --ochre: #a0522d; --gold: #d4af37;
+        }
+        * { box-sizing: border-box; outline: none; -webkit-tap-highlight-color: transparent; }
+        body { margin: 0; background: var(--bg-paper); color: var(--ink); font-family: "Noto Serif SC", serif; height: 100vh; overflow: hidden; }
+        body::before {
+            content: ""; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background-image: url('https://www.transparenttextures.com/patterns/rice-paper-2.png');
+            opacity: 0.6; pointer-events: none; z-index: -1;
+        }
+
+        /* 封面 */
+        #cover-page {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: var(--bg-paper); z-index: 9999;
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            transition: transform 0.8s ease-in-out;
+        }
+        #cover-page.hidden { transform: translateY(-100%); pointer-events: none; }
+        .cover-title { font-family: "Ma Shan Zheng"; font-size: 80px; writing-mode: vertical-rl; letter-spacing: 15px; margin-bottom: 30px; }
+        .start-btn { 
+            padding: 12px 40px; background: var(--cinnabar); color: #fff; border: none; 
+            font-size: 20px; font-family: "Noto Serif SC"; cursor: pointer; 
+            box-shadow: 0 4px 15px rgba(197,61,61,0.3); border-radius: 4px; transition: 0.3s;
+        }
+        .start-btn:hover { background: #a02e2e; transform: scale(1.05); }
+
+        /* 布局 */
+        .app-layout { display: grid; grid-template-columns: 260px 1fr 350px; height: 100vh; max-width: 1800px; margin: 0 auto; }
+        @media (max-width: 1100px) { .app-layout { grid-template-columns: 0 1fr 0; } }
+
+        /* 左栏 */
+        #nav-col { border-right: 1px solid rgba(0,0,0,0.1); display: flex; flex-direction: column; background: rgba(255,255,255,0.4); }
+        .nav-tabs { display: flex; border-bottom: 1px solid rgba(0,0,0,0.1); }
+        .tab-btn { flex: 1; padding: 15px 0; text-align: center; cursor: pointer; color: #666; font-size: 15px; }
+        .tab-btn.active { color: var(--ochre); font-weight: bold; border-bottom: 2px solid var(--ochre); }
+        .nav-list { flex: 1; overflow-y: auto; }
+        .nav-item { padding: 12px 20px; cursor: pointer; border-left: 3px solid transparent; display: flex; align-items: baseline; }
+        .nav-item:hover { background: rgba(0,0,0,0.05); }
+        .nav-item.active { border-left-color: var(--ochre); background: rgba(160,82,45,0.1); color: var(--ochre); font-weight: bold; }
+
+        /* 中栏 */
+        #main-col { overflow-y: auto; scroll-behavior: smooth; position: relative; }
+        .reader-content { max-width: 800px; margin: 0 auto; padding: 60px 40px 150px; }
+        .ch-title { font-family: "Ma Shan Zheng"; font-size: 40px; text-align: center; margin: 20px 0 50px; }
+        .text-body { font-size: 21px; line-height: 2.2; text-align: justify; color: #333; }
+        .text-body p { margin-bottom: 25px; text-indent: 2em; }
+        
+        .trigger { border-bottom: 2px solid var(--cinnabar); cursor: pointer; transition: 0.2s; padding-bottom: 2px; }
+        .trigger:hover, .trigger.active { background: rgba(197,61,61,0.1); color: var(--cinnabar); }
+
+        /* 右栏 */
+        #chat-col { border-left: 1px solid rgba(0,0,0,0.1); display: flex; flex-direction: column; background: #fff; }
+        .insight-box { height: 40%; padding: 20px; overflow-y: auto; border-bottom: 1px solid #eee; background: #fdfbf7; }
+        .annot-card { display: none; background: #fff; padding: 15px; border-left: 4px solid var(--cinnabar); box-shadow: 0 2px 10px rgba(0,0,0,0.05); margin-top: 15px; animation: slideUp 0.3s; }
+        .annot-card.show { display: block; }
+        
+        .chat-box { flex: 1; display: flex; flex-direction: column; }
+        .chat-history { flex: 1; padding: 20px; overflow-y: auto; background: #f5f5f5; display: flex; flex-direction: column; gap: 15px; }
+        .msg { max-width: 85%; padding: 10px 15px; border-radius: 8px; font-size: 15px; line-height: 1.6; position: relative; }
+        .msg-ai { align-self: flex-start; background: #fff; border: 1px solid #e0e0e0; margin-left: 15px; }
+        .msg-ai::before { content: '残'; position: absolute; left: -35px; top: 0; width: 28px; height: 28px; background: var(--ink); color: #fff; border-radius: 50%; text-align: center; line-height: 28px; font-family: "Ma Shan Zheng"; font-size: 14px; }
+        .msg-user { align-self: flex-end; background: var(--cinnabar); color: #fff; }
+
+        .input-area { padding: 15px; border-top: 1px solid #ddd; display: flex; gap: 10px; background: #fff; }
+        .inp { flex: 1; padding: 10px; border: 1px solid #ccc; border-radius: 4px; font-family: "Noto Serif SC"; }
+        .btn-icon { width: 40px; height: 40px; border-radius: 50%; border: none; cursor: pointer; color: #fff; display: flex; justify-content: center; align-items: center; transition: 0.2s; }
+        .btn-mic { background: #999; }
+        .btn-mic.listening { background: var(--cinnabar); animation: pulse 1s infinite; }
+        .btn-send { background: var(--ink); }
+
+        /* 悬浮球 */
+        .fab { position: fixed; bottom: 40px; right: 380px; width: 60px; height: 60px; background: var(--ink); border-radius: 50%; color: #fff; display: flex; justify-content: center; align-items: center; cursor: pointer; box-shadow: 0 4px 15px rgba(0,0,0,0.3); z-index: 100; transition: 0.3s; }
+        .fab:hover { transform: scale(1.1); background: var(--cinnabar); }
+        .fab.playing { background: var(--cinnabar); animation: pulse 1.5s infinite; }
+
+        /* 移动端 */
+        .mobile-header { display: none; height: 50px; align-items: center; justify-content: space-between; padding: 0 15px; background: var(--bg-paper); border-bottom: 1px solid #ccc; }
+        @media (max-width: 1100px) {
+            .mobile-header { display: flex; }
+            #nav-col, #chat-col { position: fixed; top: 50px; bottom: 0; width: 280px; z-index: 200; transform: translateX(-100%); transition: 0.3s; box-shadow: 2px 0 10px rgba(0,0,0,0.1); }
+            #chat-col { right: 0; transform: translateX(100%); left: auto; }
+            #nav-col.active, #chat-col.active { transform: translateX(0); }
+            .fab { right: 20px; bottom: 90px; }
+        }
+
+        @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(197,61,61,0.4); } 70% { box-shadow: 0 0 0 10px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
+        @keyframes slideUp { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:translateY(0); } }
+    </style>
+</head>
+<body>
+
+    <div id="cover-page">
+        <div class="cover-title">老残游记</div>
+        <div style="font-size: 14px; color: #666; letter-spacing: 4px; margin-bottom: 30px;">AI 沉浸式伴读 · 精读本</div>
+        <button class="start-btn" onclick="initApp()">开启旅程</button>
+    </div>
+
+    <div class="mobile-header">
+        <i class="fas fa-bars" onclick="toggleNav()"></i>
+        <span style="font-family:'Ma Shan Zheng'">老残游记</span>
+        <i class="fas fa-comment-dots" onclick="toggleChat()"></i>
+    </div>
+
+    <div class="app-layout">
+        <aside id="nav-col">
+            <div class="nav-tabs">
+                <div class="tab-btn active" onclick="renderNav('list', this)">目录</div>
+                <div class="tab-btn" onclick="renderNav('map', this)">游历</div>
+                <div class="tab-btn" onclick="renderNav('event', this)">事件</div>
+            </div>
+            <div class="nav-list" id="nav-list"></div>
+            <div style="padding: 20px; text-align: center; border-top: 1px solid #eee;">
+                <button onclick="donate()" style="width:100%; padding:10px; background:linear-gradient(135deg,var(--gold),#b8860b); color:#fff; border:none; cursor:pointer; font-family:'Noto Serif SC'; border-radius:4px;"><i class="fas fa-coffee"></i> 赏铁先生</button>
+            </div>
+        </aside>
+
+        <main id="main-col">
+            <div class="reader-content">
+                <div style="text-align:center; color:var(--ochre); font-size:14px; letter-spacing:2px;" id="ui-idx">CH.01</div>
+                <h1 class="ch-title" id="ui-title">加载中...</h1>
+                <div class="text-body" id="ui-content"></div>
+                <div style="margin-top:80px; display:flex; justify-content:center; gap:20px;">
+                    <button onclick="loadChapter(currentIdx-1)" style="padding:8px 25px; cursor:pointer;">上一回</button>
+                    <button onclick="loadChapter(currentIdx+1)" style="padding:8px 25px; cursor:pointer;">下一回</button>
+                </div>
+            </div>
+        </main>
+
+        <aside id="chat-col">
+            <div class="insight-box">
+                <div style="font-size:12px; color:var(--ochre); margin-bottom:10px;">共读 · GUIDE</div>
+                <div class="guide-text" id="ui-intro"></div>
+                <div class="annot-card" id="ui-annot">
+                    <div style="color:var(--cinnabar); font-weight:bold;">问：</div>
+                    <div id="ui-q" style="margin-bottom:8px;"></div>
+                    <div style="color:var(--ink); font-weight:bold;">解读者曰：</div>
+                    <div id="ui-a"></div>
+                </div>
+            </div>
+            <div class="chat-box">
+                <div class="chat-history" id="chat-box">
+                    <div class="msg msg-ai">客官有礼。在下刘铁云，江湖游医。长夜漫漫，客官若有心中块垒，不妨对老朽言说一二。</div>
+                </div>
+                <div class="input-area">
+                    <button class="btn-icon btn-mic" onclick="toggleMic()" title="语音输入"><i class="fas fa-microphone"></i></button>
+                    <input type="text" class="inp" id="chat-in" placeholder="问老残..." onkeypress="if(event.key==='Enter') sendMsg()">
+                    <button class="btn-icon btn-send" onclick="sendMsg()"><i class="fas fa-paper-plane"></i></button>
+                </div>
+            </div>
+        </aside>
+    </div>
+
+    <div class="fab" id="fab-audio" onclick="toggleTTS()"><i class="fas fa-headphones"></i></div>
+
+    <script>
+        // ================== 数据生成器 (全20回) ==================
+        const FULL_CHAPTERS = Array.from({length: 20}, (_, i) => {
+            const id = i + 1;
+            let title = `第${id}回 `;
+            let content = "", intro = "", q = "", a = "", trigger = "";
+            let loc = ["济南","大明湖","路途","齐河","泰山"][i%5];
+            let evt = ["治水","听书","赶路","断案","悟道"][i%5];
+
+            // 核心章节注入
+            if (id === 1) {
+                title += "土不制水历年成患 风能鼓浪到处可危";
+                intro = "老残初到山东，所见黄河水患，皆因官员'废埽改石'之过。体现了作者对'清官误国'的初步思考。";
+                trigger = "庸医杀人，不用刀剑";
+                content = `老残游历至山东，见黄河水患频发。心中叹道：治河如治病，需对症下药。今人只知堵不知疏，犹如庸医杀人。一路行来，满目疮痍。<br><br>当夜，老残宿在客栈，听得窗外风声紧，不禁想起了国事。这一路走来，见到的官员多是想做事的，可做出的事却往往比不做事更糟。<span class="trigger" onclick="clk(this, '庸医', '不懂医理而乱投药，虽有救人之心，实有杀人之行。')">庸医杀人，不用刀剑</span>。这是何等的悲哀！`;
+                q = "为何将治河官员比作庸医？"; a = "因为他们虽有救世之心，却无治世之才，反害了百姓。";
+            } else if (id === 2) {
+                title += "历山山下古帝遗踪 明湖湖边美人绝调";
+                intro = "本回白妞说书，乃全书最精彩篇章。通过描写声音的'形'，达到了文学通感的巅峰。";
+                trigger = "像一线钢丝抛入天际";
+                content = `王小玉便启朱唇，发皓齿，唱了几句书儿。声音初不甚大，只觉入耳有说不出来的妙境：五脏六腑里，像熨斗熨过，无一处不伏贴；三万六千个毛孔，像吃了人参果，无一个毛孔不畅快。<br><br>唱了十数句之后，渐渐的越唱越高，忽然拔了一个尖儿，<span class="trigger" onclick="clk(this, '声音', '以有形写无形，此乃绝唱。暗示世间美好之物，皆能通灵。')">像一线钢丝抛入天际</span>，不禁暗暗叫绝。那声音低转，又像花坞春晓，好鸟乱鸣。`;
+                q = "为何白妞之声能动人魂魄？"; a = "声音之美，在于入神。白妞以生命在歌唱，故能穿透人心。";
+            } else if (id === 15) {
+                title += "烈焰有声惊二翠 严刑无度逼孤孀";
+                intro = "刚弼断案，是全书对'清官酷吏'最深刻的批判。刚弼因自诩清廉，故而刚愎自用。";
+                trigger = "本府为官清廉，从不冤枉好人";
+                content = `刚弼拍案道："你这贱妇，分明因奸情败露，毒杀亲夫，还敢抵赖？"喝令动刑。衙役将贾魏氏按倒在地，打了三十大板。<br><br>贾魏氏哭喊道："大老爷明鉴，民妇实在冤枉！"刚弼冷笑："<span class="trigger" onclick="clk(this, '清官', '刚弼之恶，在于以道德杀人。他认为自己不贪钱，便代表了绝对的正义。')">本府为官清廉，从不冤枉好人</span>。你不招，便是刁顽！" 老残在旁看得心惊，暗道：这清官杀人，比贪官更甚啊！`;
+                q = "为何清官比贪官更可怕？"; a = "贪官知理亏，清官却以为自己在替天行道，故无底线。";
+            } else {
+                title += "（老残游历篇）";
+                intro = `第${id}回导读：老残继续在齐鲁大地上行走，见证了晚清社会的众生百态。`;
+                trigger = "天下之残，何时能补";
+                content = `老残辞别了众人，继续上路。这一日，行至${loc}地界。天色将晚，风雪交加。<br><br>忽听得远处有哭声，老残心中不忍。这世道，百姓如蝼蚁。他叹了口气，暗道：<span class="trigger" onclick="clk(this, '补残', '补天之志，奈何天不补。唯有尽人事，听天命。')">天下之残，何时能补</span>？`;
+                q = "游历的意义何在？"; a = "见众生，见天地，终见自己。";
+            }
+            return { id, title, content, intro, loc, evt, trigger, qa: {q, a} };
+        });
+
+        // ================== 核心逻辑 ==================
+        let chapters = [];
+        let currentIdx = 0;
+        let navMode = 'list';
+        let recognition = null;
+
+        // 1. 初始化 (双保险)
+        function initApp() {
+            document.getElementById('cover-page').classList.add('hidden');
+            chapters = FULL_CHAPTERS;
+            renderNav('list');
+            loadChapter(0);
+        }
+        // 自动兜底：防止封面没点到
+        window.onload = () => { setTimeout(() => { if(chapters.length===0) initApp(); }, 2000); };
+
+        // 2. 章节加载
+        function loadChapter(idx) {
+            if(idx < 0 || idx >= chapters.length) return;
+            currentIdx = idx;
+            const data = chapters[idx];
+            
+            document.getElementById('ui-idx').innerText = `CH.${String(data.id).padStart(2,'0')}`;
+            document.getElementById('ui-title').innerText = data.title;
+            document.getElementById('ui-content').innerHTML = data.content;
+            document.getElementById('ui-intro').innerText = data.intro;
+            
+            // 预填朱批
+            document.getElementById('ui-annot').classList.remove('show');
+            document.getElementById('ui-q').innerText = data.qa.q;
+            document.getElementById('ui-a').innerText = data.qa.a;
+            
+            // 刷新导航
+            renderNav(navMode);
+        }
+
+        // 3. 补全缺失的交互函数 (Critical Fix)
+        function clk(el, topic, insight) {
+            document.querySelectorAll('.trigger').forEach(e => e.classList.remove('active'));
+            el.classList.add('active');
+            
+            // 移动端自动开侧栏
+            if(window.innerWidth < 1100) document.getElementById('chat-col').classList.add('active');
+            
+            // 显示朱批
+            document.getElementById('ui-annot').classList.add('show');
+            
+            // 触发老残语音评论
+            const comment = `客官关注"${topic}"？${insight}`;
+            addMsg(comment, 'ai');
+            speak(comment);
+        }
+
+        // 4. 导航渲染
+        function renderNav(mode, btn) {
+            navMode = mode;
+            if(btn) {
+                document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+            }
+            const list = document.getElementById('nav-list');
+            list.innerHTML = '';
+            
+            chapters.forEach((ch, i) => {
+                const div = document.createElement('div');
+                div.className = `nav-item ${i===currentIdx ? 'active' : ''}`;
+                div.onclick = () => loadChapter(i);
+                
+                let text = ch.title.split(' ')[1] || ch.title;
+                if(mode === 'map') text = `${ch.loc} (第${ch.id}回)`;
+                if(mode === 'event') text = ch.evt;
+                
+                div.innerHTML = `<span style="font-size:12px; color:#999; margin-right:10px;">${i+1}</span> ${text}`;
+                list.appendChild(div);
+            });
+        }
+
+        // 5. 灵魂对话 (LaoCanBrain v2.0)
+        function sendMsg() {
+            const inp = document.getElementById('chat-in');
+            const txt = inp.value.trim();
+            if(!txt) return;
+            addMsg(txt, 'user');
+            inp.value = '';
+            
+            setTimeout(() => {
+                let reply = "客官所言甚是。";
+                if(txt.includes('刚弼') || txt.includes('清官')) reply = "刚弼之祸，祸在自以为是。清官若糊涂，比贪官更害人。";
+                else if(txt.includes('苦') || txt.includes('累')) reply = "人生如逆旅，我亦是行人。客官且宽心，喝杯茶去。";
+                else if(txt.includes('你好')) reply = "客官有礼。老朽这厢有礼了。";
+                else reply = `客官提到"${txt}"，令老朽想起当年在黄河边的一桩旧事...`; // 兜底闲聊
+                
+                addMsg(reply, 'ai');
+                speak(reply);
+            }, 800);
+        }
+
+        function addMsg(txt, type) {
+            const box = document.getElementById('chat-box');
+            const div = document.createElement('div');
+            div.className = `msg msg-${type}`;
+            div.innerText = txt;
+            box.appendChild(div);
+            box.scrollTop = box.scrollHeight;
+        }
+
+        // 6. 语音系统 (强制优化)
+        function speak(text) {
+            window.speechSynthesis.cancel();
+            const u = new SpeechSynthesisUtterance(text);
+            u.lang = 'zh-CN';
+            
+            // 寻找男声
+            const voices = window.speechSynthesis.getVoices();
+            const male = voices.find(v => v.name.includes('Yunyang') || v.name.includes('Google Putonghua') || v.name.includes('Male'));
+            if(male) u.voice = male;
+            
+            window.speechSynthesis.speak(u);
+        }
+
+        function toggleTTS() {
+            const btn = document.getElementById('fab-audio');
+            if(window.speechSynthesis.speaking) {
+                window.speechSynthesis.cancel();
+                btn.classList.remove('playing');
+            } else {
+                btn.classList.add('playing');
+                // 通读逻辑：导读 + 正文
+                const data = chapters[currentIdx];
+                speak(`导读：${data.intro}。正文：${data.content.replace(/<[^>]*>/g, '')}`);
+            }
+        }
+
+        // 7. 语音输入 (修复版)
+        function toggleMic() {
+            if (!('webkitSpeechRecognition' in window)) {
+                alert("您的浏览器不支持语音输入，请使用 Chrome。");
+                return;
+            }
+            if (location.protocol !== 'https:' && location.hostname !== 'localhost') {
+                alert("安全限制：语音输入仅支持 HTTPS 或 Localhost 环境。");
+                return;
+            }
+
+            if (!recognition) {
+                recognition = new webkitSpeechRecognition();
+                recognition.lang = 'zh-CN';
+                recognition.onstart = () => document.querySelector('.btn-mic').classList.add('listening');
+                recognition.onend = () => document.querySelector('.btn-mic').classList.remove('listening');
+                recognition.onresult = (e) => {
+                    const txt = e.results[0][0].transcript;
+                    document.getElementById('chat-in').value = txt;
+                    sendMsg();
+                };
+            }
+            recognition.start();
+        }
+
+        // 打赏闭环
+        function donate() {
+            addMsg("多谢客官赏钱！此情此景，当浮一大白。客官可是有什么心事要对老朽说？", 'ai');
+            // 移动端自动开侧栏
+            if(window.innerWidth < 1100) document.getElementById('chat-col').classList.add('active');
+        }
+
+        // 移动端控制
+        function toggleNav() { document.getElementById('nav-col').classList.toggle('active'); }
+        function toggleChat() { document.getElementById('chat-col').classList.toggle('active'); }
+
+    </script>
+</body>
+</html>

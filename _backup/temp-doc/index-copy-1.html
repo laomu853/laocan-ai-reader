@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>老残游记 · 沉浸式伴读 (v1.0)</title>
+    <style>
+        /* (保留之前的 CSS，只需增加翻页按钮样式) */
+        :root { --bg-color: #f2f0e4; --ink-color: #2b2b2b; --accent-color: #b22c2c; --highlight-bg: rgba(178, 44, 44, 0.05); }
+        body { margin: 0; background-color: var(--bg-color); color: var(--ink-color); font-family: "Noto Serif SC", serif; height: 100vh; overflow: hidden; display: flex; justify-content: center; align-items: center; }
+        .ink-bg { position: absolute; width: 100%; height: 100%; background-image: url('https://img.js.design/assets/img/6639c0f089865e52723c347f.png'); background-size: cover; opacity: 0.15; z-index: -1; filter: blur(20px); animation: ink-flow 60s infinite alternate; }
+        @keyframes ink-flow { 0% { transform: scale(1.0); } 100% { transform: scale(1.1); } }
+        
+        .main-container { width: 90%; height: 85%; display: flex; flex-direction: row-reverse; position: relative; }
+        .text-scroller { flex: 1; height: 100%; overflow-x: auto; writing-mode: vertical-rl; text-orientation: upright; padding: 40px; box-sizing: border-box; }
+        p { font-size: 18px; line-height: 2.2; letter-spacing: 2px; margin-left: 30px; text-align: justify; transition: opacity 0.5s; }
+        h1 { font-size: 32px; font-weight: bold; margin-left: 60px; color: #000; border-bottom: 2px solid var(--accent-color); padding-bottom: 20px; transition: opacity 0.5s; }
+        
+        /* 交互组件 */
+        .annotated-segment { cursor: pointer; border-radius: 4px; }
+        .annotated-segment:hover { background-color: var(--highlight-bg); }
+        .seal-mark { display: inline-block; width: 20px; height: 20px; background: var(--accent-color); color: white; font-size: 12px; text-align: center; line-height: 20px; border-radius: 4px; margin-top: 5px; font-family: sans-serif; animation: breathe 3s infinite; }
+        @keyframes breathe { 0%, 100% { transform: scale(1); opacity: 0.9; } 50% { transform: scale(1.1); opacity: 1; } }
+
+        /* 卡片 */
+        .interpreter-card { position: absolute; bottom: 20px; left: 20px; width: 300px; background: rgba(255,255,255,0.95); border: 1px solid #ddd; border-left: 4px solid var(--accent-color); padding: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); display: none; border-radius: 8px; z-index: 100; }
+        .interpreter-card.active { display: block; animation: slide-up 0.4s ease-out; }
+        @keyframes slide-up { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+        /* 控制栏 (包含翻页) */
+        .control-panel { position: absolute; bottom: 30px; right: 40px; display: flex; align-items: center; gap: 20px; writing-mode: horizontal-tb; }
+        .play-btn { width: 50px; height: 50px; border-radius: 50%; background: var(--ink-color); border: none; color: #fff; font-size: 20px; cursor: pointer; display: flex; justify-content: center; align-items: center; transition: 0.2s; }
+        .play-btn:hover { transform: scale(1.1); background: var(--accent-color); }
+        
+        .nav-btn { background: none; border: 1px solid #999; padding: 5px 15px; cursor: pointer; font-family: "Noto Serif SC"; color: #666; transition: 0.2s; }
+        .nav-btn:hover { border-color: var(--ink-color); color: #000; }
+        .nav-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+
+        .status-text { font-size: 12px; color: #666; min-width: 100px; text-align: center;}
+    </style>
+</head>
+<body>
+    <div class="ink-bg"></div>
+
+    <div class="main-container">
+        <audio id="audio-narrator"></audio>
+        <audio id="audio-interaction"></audio>
+
+        <div class="text-scroller" id="content-area">
+            <h1 id="chapter-title">加载中...</h1>
+            <p id="chapter-intro" style="color: #666; font-style: italic;"></p>
+            <br>
+            <p id="chapter-main"></p> <p class="annotated-segment" onclick="toggleAnnotation()">
+                <span id="trigger-text"></span>
+                <span class="seal-mark">注</span>
+            </p>
+            
+            <p id="chapter-main-rest"></p> </div>
+
+        <div class="control-panel">
+            <button class="nav-btn" id="btn-prev" onclick="changeChapter(-1)">◀ 上一回</button>
+            
+            <div style="display:flex; flex-direction:column; align-items:center;">
+                <div class="status-text" id="status">准备就绪</div>
+                <button class="play-btn" onclick="togglePlay()">▶</button>
+            </div>
+            
+            <button class="nav-btn" id="btn-next" onclick="changeChapter(1)">下一回 ▶</button>
+        </div>
+
+        <div class="interpreter-card" id="card">
+            <h3>【共读 · 自省】</h3>
+            <div class="content">
+                <strong>问：</strong><span id="q-text"></span><br><br>
+                <strong>解读者：</strong><span id="a-text"></span>
+            </div>
+            <div style="margin-top:10px; text-align:right; font-size:12px; color:#999;">—— 逼人自问其心</div>
+        </div>
+    </div>
+
+    <script>
+        let chaptersData = [];
+        let currentIndex = 0;
+        let isPlaying = false;
+        const audioNarrator = document.getElementById('audio-narrator');
+        const audioInteract = document.getElementById('audio-interaction');
+
+        // 1. 初始化：加载 JSON 数据
+        fetch('data/chapters.json')
+            .then(response => response.json())
+            .then(data => {
+                chaptersData = data;
+                loadChapter(0); // 加载第一章 (索引0)
+            })
+            .catch(err => console.error("数据加载失败:", err));
+
+        // 2. 核心：加载特定章节
+        function loadChapter(index) {
+            if (index < 0 || index >= chaptersData.length) return;
+            
+            currentIndex = index;
+            const data = chaptersData[index];
+            const cid = String(data.id).padStart(2, '0'); // 1 -> "01"
+
+            // 更新文本 (淡入淡出效果略)
+            document.getElementById('chapter-title').innerText = data.title_text;
+            document.getElementById('chapter-intro').innerText = data.intro_text;
+            
+            // 简单处理：将正文切分 (这里简化为整段显示，只在交互点处断开)
+            // 实际工程中这里需要复杂的字符串替换逻辑，这里为了演示稳定，直接显示
+            let mainHtml = data.main_text.replace(data.interaction.trigger_text, '');
+            document.getElementById('chapter-main').innerText = mainHtml; 
+            
+            // 更新交互点
+            document.getElementById('trigger-text').innerText = data.interaction.trigger_text;
+            document.getElementById('q-text').innerText = data.interaction.question_text;
+            document.getElementById('a-text').innerText = data.interaction.insight_text;
+
+            // 更新音频源
+            audioNarrator.src = `assets/audio/${cid}_narrator.mp3`;
+            audioInteract.src = `assets/audio/${cid}_interaction.mp3`;
+
+            // 重置状态
+            resetPlayer();
+            updateButtons();
+        }
+
+        // 3. 播放控制
+        function togglePlay() {
+            const btn = document.querySelector('.play-btn');
+            const status = document.getElementById('status');
+            
+            if (audioNarrator.paused) {
+                audioNarrator.play();
+                btn.innerHTML = "❚❚";
+                status.innerText = "正在朗读...";
+                status.style.color = "#b22c2c";
+            } else {
+                audioNarrator.pause();
+                btn.innerHTML = "▶";
+                status.innerText = "已暂停";
+                status.style.color = "#666";
+            }
+        }
+
+        function resetPlayer() {
+            audioNarrator.pause();
+            audioNarrator.currentTime = 0;
+            document.querySelector('.play-btn').innerHTML = "▶";
+            document.getElementById('status').innerText = `第 ${chaptersData[currentIndex].id} 回`;
+            document.getElementById('card').classList.remove('active');
+        }
+
+        // 4. 交互卡片
+        function toggleAnnotation() {
+            const card = document.getElementById('card');
+            
+            if (card.classList.contains('active')) {
+                card.classList.remove('active');
+                audioInteract.pause();
+                audioInteract.currentTime = 0;
+            } else {
+                card.classList.add('active');
+                audioNarrator.pause(); // 暂停正文
+                document.querySelector('.play-btn').innerHTML = "▶";
+                
+                audioInteract.play(); // 播放解读
+            }
+        }
+
+        // 5. 翻页逻辑
+        function changeChapter(direction) {
+            loadChapter(currentIndex + direction);
+        }
+
+        function updateButtons() {
+            document.getElementById('btn-prev').disabled = (currentIndex === 0);
+            document.getElementById('btn-next').disabled = (currentIndex === chaptersData.length - 1);
+        }
+    </script>
+</body>
+</html>

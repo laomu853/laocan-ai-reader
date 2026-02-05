@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>老残游记 · 沉浸式伴读 (v0.1)</title>
+    <style>
+        /* ================== 
+           1. 基础环境设置 (Atmosphere)
+           ================== */
+        :root {
+            --bg-color: #f2f0e4; /* 米宣色 */
+            --ink-color: #2b2b2b; /* 松烟墨 */
+            --accent-color: #b22c2c; /* 朱砂红 */
+            --highlight-bg: rgba(178, 44, 44, 0.05);
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg-color);
+            color: var(--ink-color);
+            font-family: "Noto Serif SC", "Songti SC", "SimSun", serif;
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        /* 水墨背景动效 */
+        .ink-bg {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image: url('https://img.js.design/assets/img/6639c0f089865e52723c347f.png');
+            background-size: cover;
+            opacity: 0.15;
+            z-index: -1;
+            filter: blur(20px);
+            animation: ink-flow 60s infinite alternate;
+        }
+
+        @keyframes ink-flow {
+            0% { transform: scale(1.0) translate(0, 0); }
+            100% { transform: scale(1.1) translate(-20px, 10px); }
+        }
+
+        /* ================== 
+           2. 核心阅读容器
+           ================== */
+        .main-container {
+            width: 90%;
+            height: 85%;
+            display: flex;
+            flex-direction: row-reverse; /* 竖排从右向左 */
+            position: relative;
+        }
+
+        .text-scroller {
+            flex: 1;
+            height: 100%;
+            overflow-x: auto;
+            overflow-y: hidden;
+            writing-mode: vertical-rl; /* 核心：竖排 */
+            text-orientation: upright;
+            padding: 40px;
+            box-sizing: border-box;
+            scrollbar-width: thin;
+            scrollbar-color: #ccc transparent;
+        }
+
+        p {
+            font-size: 18px;
+            line-height: 2.2;
+            letter-spacing: 2px;
+            margin-left: 30px;
+            text-align: justify;
+        }
+
+        h1 {
+            font-size: 32px;
+            font-weight: bold;
+            margin-left: 60px;
+            color: #000;
+            border-bottom: 2px solid var(--accent-color);
+            padding-bottom: 20px;
+        }
+
+        /* ================== 
+           3. 交互组件
+           ================== */
+        .annotated-segment {
+            position: relative;
+            transition: background 0.3s;
+            cursor: pointer;
+            border-radius: 4px;
+        }
+        .annotated-segment:hover {
+            background-color: var(--highlight-bg);
+        }
+
+        .seal-mark {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            background-color: var(--accent-color);
+            color: white;
+            font-size: 12px;
+            text-align: center;
+            line-height: 20px;
+            border-radius: 4px;
+            margin-top: 5px;
+            font-family: sans-serif;
+            box-shadow: 0 2px 4px rgba(178, 44, 44, 0.3);
+            animation: breathe 3s infinite;
+        }
+
+        @keyframes breathe {
+            0%, 100% { transform: scale(1); opacity: 0.9; }
+            50% { transform: scale(1.1); opacity: 1; }
+        }
+
+        /* 弹出的卡片 */
+        .interpreter-card {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            width: 300px;
+            background: rgba(255, 255, 255, 0.95);
+            border: 1px solid #ddd;
+            border-left: 4px solid var(--accent-color);
+            padding: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            backdrop-filter: blur(5px);
+            display: none;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+            z-index: 100;
+            border-radius: 8px;
+        }
+        
+        .interpreter-card.active {
+            display: block;
+            opacity: 1;
+            animation: slide-up 0.4s ease-out;
+        }
+
+        @keyframes slide-up {
+            from { transform: translateY(20px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+
+        .interpreter-card h3 {
+            margin: 0 0 10px 0;
+            color: var(--accent-color);
+            font-size: 16px;
+        }
+        
+        .interpreter-card .content {
+            font-size: 14px;
+            line-height: 1.6;
+            color: #444;
+            writing-mode: horizontal-tb;
+        }
+
+        /* ================== 
+           4. 播放控制栏
+           ================== */
+        .player-bar {
+            position: absolute;
+            bottom: 30px;
+            right: 40px;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            writing-mode: horizontal-tb;
+        }
+
+        .play-btn {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            background: var(--ink-color);
+            border: none;
+            color: #fff;
+            font-size: 20px;
+            cursor: pointer;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: transform 0.2s;
+        }
+
+        .play-btn:hover {
+            transform: scale(1.1);
+            background: var(--accent-color);
+        }
+
+        .status-text {
+            font-size: 12px;
+            color: #666;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="ink-bg"></div>
+
+    <div class="main-container">
+        
+        <audio id="audio-player" src="assets/audio/01_narrator.mp3"></audio>
+        <audio id="audio-interaction" src="assets/audio/01_interaction.mp3"></audio>
+
+
+        <div class="text-scroller" id="scroller">
+            
+            <h1>第一回 土不制水历年成患 风能鼓浪到处可危</h1>
+            
+            <p style="color: #666; font-style: italic;">
+                【导读】开篇叙老残之来历，本士族之后，落拓江湖，以医术行走四方... 
+                表面写景，实则引出一位冷眼观世、心怀苍生之士。
+            </p>
+
+            <br>
+
+            <p>
+                话说山东登州府东门外有一座大山，名叫蓬莱山。山上有个阁子，名叫蓬莱阁。
+                这阁造得画栋飞云，珠帘卷雨，十分壮丽。
+            </p>
+
+            <p>
+                西面看城中人户，烟雨万家；东面看海上波涛，峥嵘千里。
+                所以城中人士往往于下午携尊挈酒，在阁中住宿，准备次日天未明时看海中出日。
+            </p>
+
+            <p class="annotated-segment" onclick="toggleAnnotation(1)">
+                习俗相沿，有一千多年了。<span class="seal-mark">注</span>
+                <br>
+                只有那老残，既无家室，又无亲朋，更有一桩怪癖：
+                凡那官场应酬的礼节，他是一概不懂；别的毛病儿到也没有。
+            </p>
+            
+            <p>
+                因为这蓬莱阁是古今著名的胜迹，不可不到；既然到了，亦不可不看海中出日。
+            </p>
+        </div>
+
+        <div class="player-bar">
+            <div class="status-text">解读者：待机中</div>
+            <button class="play-btn" onclick="playDemo()">▶</button>
+        </div>
+
+        <div class="interpreter-card" id="card-1">
+            <h3>【共读 · 自省】</h3>
+            <div class="content">
+                <strong>问：</strong>老残既非显宦，亦非高士，作者何以以之为全书之眼？<br><br>
+                <strong>解读者：</strong>正以其“不在局中而见局中”。<br>
+                只有无所系属，所见方真。试问阁下，现代人深陷局中，是否还能看得清这“世道”？
+            </div>
+            <div style="margin-top:10px; text-align:right; font-size:12px; color:#999;">
+                —— 逼人自问其心
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // 播放状态控制
+        let isPlaying = false;
+        
+        function playDemo() {
+            const btn = document.querySelector('.play-btn');
+            const status = document.querySelector('.status-text');
+            const audio = document.getElementById('audio-player');
+            
+            if (audio.paused) {
+                audio.play();
+                btn.innerHTML = "❚❚"; 
+                status.innerText = "正在朗读：第一回...";
+                status.style.color = "#b22c2c";
+                isPlaying = true;
+            } else {
+                audio.pause();
+                btn.innerHTML = "▶";
+                status.innerText = "已暂停";
+                status.style.color = "#666";
+                isPlaying = false;
+            }
+            
+            audio.onended = function() {
+                btn.innerHTML = "▶";
+                status.innerText = "本回播送完毕";
+                status.style.color = "#666";
+                isPlaying = false;
+            };
+        }
+
+        // 印章交互逻辑
+        function toggleAnnotation(id) {
+            const card = document.getElementById('card-' + id);
+            const mainAudio = document.getElementById('audio-player');
+            const interactAudio = document.getElementById('audio-interaction');
+
+            if (card.classList.contains('active')) {
+                // 关闭卡片
+                card.classList.remove('active');
+            } else {
+                // 打开卡片
+                document.querySelectorAll('.interpreter-card').forEach(c => c.classList.remove('active'));
+                card.classList.add('active');
+                
+                // 1. 暂停正文朗读
+                if (!mainAudio.paused) {
+                    mainAudio.pause();
+                    const btn = document.querySelector('.play-btn');
+                    const status = document.querySelector('.status-text');
+                    btn.innerHTML = "▶";
+                    status.innerText = "解读者插话中...";
+                }
+
+                // 2. 播放互动语音 (彩蛋功能)
+                interactAudio.currentTime = 0;
+                interactAudio.play();
+            }
+        }
+    </script>
+</body>
+</html>

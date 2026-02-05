@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>修复工具</title>
+<style>
+body{font-family:monospace;padding:20px;background:#f5f2e8}
+.box{background:#fff;padding:15px;margin:10px 0;border-radius:5px}
+button{background:#a0522d;color:#fff;border:none;padding:10px 20px;cursor:pointer}
+.ok{color:green}.err{color:red}
+</style>
+</head>
+<body>
+<h2>老残游记修复工具</h2>
+<div class="box">
+<input type="file" id="f" accept=".html" onchange="load(this)">
+</div>
+<div id="s" class="box">等待文件</div>
+<div class="box">
+<button onclick="fix()">修复</button>
+<button onclick="save()" id="d" disabled>下载</button>
+</div>
+<div id="r"></div>
+<script>
+var o='',x='';
+function load(i){
+var r=new FileReader();
+r.onload=function(e){o=e.target.result;document.getElementById('s').innerHTML='已加载:'+o.length+'字符'};
+r.readAsText(i.files[0]);
+}
+function fix(){
+x=o;
+//去重
+['<!DOCTYPE html>','<html','</html>','<head>','</head>','<body>','</body>'].forEach(function(t){
+var m=x.split(t).length-1;
+if(m>1){var f=1;x=x.split(t).map(function(s){return f++==1?t+s:'';}).join('');}
+});
+//补script标签
+var a=(x.match(/<script>/g)||[]).length,b=(x.match(/<\/script>/g)||[]).length;
+if(a>b)x+='</script>';
+if(b>a)x='<script>'+x;
+//补函数
+if(!x.includes('function openBook'))x=x.replace('</script>',"function openBook(){document.getElementById('cover-page').classList.add('hidden');document.getElementById('app').classList.add('visible');}"+'</script>');
+document.getElementById('r').innerHTML=x.includes('chaptersData')?'<span class="ok">修复成功</span>':'<span class="err">缺少章节数据</span>';
+document.getElementById('d').disabled=false;
+}
+function save(){
+var b=new Blob([x],{type:'text/html'});
+var u=URL.createObjectURL(b);
+var a=document.createElement('a');
+a.href=u;a.download='laocan-fixed.html';a.click();
+URL.revokeObjectURL(u);
+}
+</script>
+</body>
+</html>

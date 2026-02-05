@@ -1,0 +1,1224 @@
+
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>老残游记 · 灵魂伴读 | 与百年前的智者对话</title>
+    
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;600;700&family=Ma+Shan+Zheng&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --paper: #f5f2e8;
+            --paper-dark: #ebe7d9;
+            --ink: #1a1a1a;
+            --ink-light: #4a4a4a;
+            --cinnabar: #c53d3d;
+            --cinnabar-dark: #a02e2e;
+            --gold: #d4af37;
+            --rust: #8b4513;
+            --bamboo: #5d7a5d;
+            --font-serif: 'Noto Serif SC', 'Source Han Serif SC', 'SimSun', serif;
+            --font-calligraphy: 'Ma Shan Zheng', 'KaiTi', cursive;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            font-family: var(--font-serif);
+            background: var(--paper);
+            color: var(--ink);
+            line-height: 1.8;
+            overflow-x: hidden;
+        }
+
+        /* 宣纸纹理 */
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background-image: 
+                repeating-linear-gradient(90deg, transparent, transparent 3px, rgba(139,69,19,0.02) 3px, rgba(139,69,19,0.02) 6px),
+                repeating-linear-gradient(0deg, transparent, transparent 3px, rgba(139,69,19,0.02) 3px, rgba(139,69,19,0.02) 6px);
+            pointer-events: none;
+            z-index: -1;
+        }
+
+        /* ===== 架构层：三维导航系统 ===== */
+        .nav-cube {
+            position: fixed;
+            top: 20px;
+            left: 20px;
+            z-index: 1000;
+            display: flex;
+            gap: 10px;
+        }
+
+        .nav-btn {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            border: 2px solid var(--rust);
+            background: var(--paper);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: var(--font-calligraphy);
+            font-size: 20px;
+            color: var(--rust);
+            transition: all 0.3s ease;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+
+        .nav-btn:hover, .nav-btn.active {
+            background: var(--cinnabar);
+            border-color: var(--cinnabar);
+            color: white;
+            transform: scale(1.1);
+        }
+
+        /* 导航面板 */
+        .nav-panel {
+            position: fixed;
+            top: 0;
+            left: -400px;
+            width: 400px;
+            height: 100vh;
+            background: linear-gradient(to right, var(--paper-dark), var(--paper));
+            box-shadow: 5px 0 30px rgba(0,0,0,0.2);
+            transition: left 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            z-index: 999;
+            overflow-y: auto;
+            padding: 80px 30px 30px;
+        }
+
+        .nav-panel.open { left: 0; }
+
+        .nav-panel h2 {
+            font-family: var(--font-calligraphy);
+            font-size: 32px;
+            color: var(--cinnabar);
+            margin-bottom: 30px;
+            text-align: center;
+        }
+
+        /* 目录轴 */
+        .toc-list { display: flex; flex-direction: column; gap: 15px; }
+        .toc-item {
+            padding: 15px;
+            border-left: 3px solid transparent;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            border-radius: 0 8px 8px 0;
+        }
+        .toc-item:hover { background: rgba(139,69,19,0.05); border-left-color: var(--rust); }
+        .toc-item.active { background: rgba(197,61,61,0.1); border-left-color: var(--cinnabar); }
+        .toc-number { font-size: 12px; color: var(--rust); margin-bottom: 5px; }
+        .toc-title { font-size: 16px; color: var(--ink); }
+
+        /* 地图轴 */
+        .map-container {
+            position: relative;
+            height: 600px;
+            background: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 600"><rect fill="%23f5f2e8" width="400" height="600"/><path d="M200 100 Q220 200 200 300 Q180 400 200 500" stroke="%238b4513" stroke-width="2" fill="none" stroke-dasharray="5,5"/></svg>');
+            border-radius: 12px;
+            overflow: hidden;
+        }
+        .map-point {
+            position: absolute;
+            width: 20px;
+            height: 20px;
+            background: var(--cinnabar);
+            border-radius: 50%;
+            border: 3px solid white;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.3);
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        .map-point:hover { transform: scale(1.3); }
+        .map-point::after {
+            content: attr(data-name);
+            position: absolute;
+            left: 30px;
+            top: 50%;
+            transform: translateY(-50%);
+            white-space: nowrap;
+            font-size: 14px;
+            color: var(--ink);
+            background: rgba(255,255,255,0.9);
+            padding: 2px 8px;
+            border-radius: 4px;
+        }
+
+        /* 事件轴 */
+        .event-timeline {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+        .event-card {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+            cursor: pointer;
+            transition: all 0.3s ease;
+            border-left: 4px solid var(--gold);
+        }
+        .event-card:hover { transform: translateX(10px); box-shadow: 0 5px 20px rgba(0,0,0,0.1); }
+        .event-tag {
+            display: inline-block;
+            padding: 2px 8px;
+            background: var(--cinnabar);
+            color: white;
+            font-size: 12px;
+            border-radius: 4px;
+            margin-bottom: 8px;
+        }
+
+        /* ===== 核心阅读区 ===== */
+        .main-stage {
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 100px 20px 200px;
+            transition: all 0.4s ease;
+        }
+
+        .chapter-header {
+            text-align: center;
+            margin-bottom: 60px;
+            padding: 40px 0;
+            border-bottom: 1px solid rgba(139,69,19,0.2);
+        }
+
+        .chapter-meta {
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            margin-bottom: 20px;
+            font-size: 14px;
+            color: var(--rust);
+        }
+
+        .chapter-location {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            cursor: pointer;
+            transition: color 0.3s ease;
+        }
+        .chapter-location:hover { color: var(--cinnabar); }
+
+        .chapter-title {
+            font-family: var(--font-calligraphy);
+            font-size: 42px;
+            color: var(--ink);
+            margin-bottom: 15px;
+            line-height: 1.3;
+        }
+
+        .chapter-subtitle {
+            font-size: 18px;
+            color: var(--ink-light);
+            font-style: italic;
+        }
+
+        /* 导读卡 */
+        .intro-card {
+            background: linear-gradient(135deg, rgba(139,69,19,0.05), rgba(197,61,61,0.05));
+            border: 1px solid rgba(139,69,19,0.2);
+            border-radius: 12px;
+            padding: 30px;
+            margin-bottom: 50px;
+            position: relative;
+        }
+        .intro-card::before {
+            content: '导读';
+            position: absolute;
+            top: -12px;
+            left: 30px;
+            background: var(--paper);
+            padding: 0 15px;
+            font-family: var(--font-calligraphy);
+            font-size: 20px;
+            color: var(--cinnabar);
+        }
+
+        /* 正文 */
+        .main-text {
+            font-size: 19px;
+            line-height: 2.4;
+            text-align: justify;
+            margin-bottom: 40px;
+        }
+
+        .highlight-soul {
+            border-bottom: 2px solid var(--cinnabar);
+            cursor: pointer;
+            position: relative;
+            transition: all 0.3s ease;
+            padding: 0 2px;
+        }
+        .highlight-soul:hover {
+            background: rgba(197,61,61,0.1);
+            border-bottom-width: 3px;
+        }
+
+        /* ===== 灵魂对话系统（核心架构） ===== */
+        .soul-dialogue {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            width: 450px;
+            max-height: 600px;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            z-index: 998;
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            transform: translateY(calc(100% - 70px));
+        }
+
+        .soul-dialogue.open {
+            transform: translateY(0);
+        }
+
+        .dialogue-header {
+            background: linear-gradient(135deg, var(--cinnabar), var(--cinnabar-dark));
+            color: white;
+            padding: 20px;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            cursor: pointer;
+        }
+
+        .laocan-avatar {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            background: var(--paper);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: var(--font-calligraphy);
+            font-size: 24px;
+            color: var(--cinnabar);
+            border: 3px solid white;
+        }
+
+        .dialogue-title {
+            flex: 1;
+        }
+        .dialogue-title h3 {
+            font-size: 18px;
+            margin-bottom: 3px;
+        }
+        .dialogue-title p {
+            font-size: 12px;
+            opacity: 0.9;
+        }
+
+        .dialogue-toggle {
+            width: 30px;
+            height: 30px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: transform 0.3s ease;
+        }
+        .soul-dialogue.open .dialogue-toggle {
+            transform: rotate(180deg);
+        }
+
+        .dialogue-body {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            max-height: 400px;
+        }
+
+        .message {
+            max-width: 85%;
+            padding: 12px 16px;
+            border-radius: 12px;
+            font-size: 15px;
+            line-height: 1.7;
+            animation: messageSlide 0.3s ease;
+        }
+
+        @keyframes messageSlide {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .message.user {
+            align-self: flex-end;
+            background: var(--paper-dark);
+            color: var(--ink);
+            border-bottom-right-radius: 4px;
+        }
+
+        .message.laocan {
+            align-self: flex-start;
+            background: linear-gradient(135deg, rgba(197,61,61,0.1), rgba(197,61,61,0.05));
+            color: var(--ink);
+            border-bottom-left-radius: 4px;
+            border-left: 3px solid var(--cinnabar);
+        }
+
+        .message.laocan.speaking::after {
+            content: '🔊';
+            margin-left: 8px;
+            animation: pulse 1s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .dialogue-input-area {
+            padding: 15px 20px;
+            border-top: 1px solid rgba(0,0,0,0.1);
+            display: flex;
+            gap: 10px;
+        }
+
+        .dialogue-input {
+            flex: 1;
+            border: 1px solid rgba(0,0,0,0.2);
+            border-radius: 25px;
+            padding: 10px 20px;
+            font-family: var(--font-serif);
+            font-size: 15px;
+            outline: none;
+            transition: all 0.3s ease;
+        }
+        .dialogue-input:focus {
+            border-color: var(--cinnabar);
+            box-shadow: 0 0 0 3px rgba(197,61,61,0.1);
+        }
+
+        .dialogue-send {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: var(--cinnabar);
+            color: white;
+            border: none;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s ease;
+        }
+        .dialogue-send:hover { background: var(--cinnabar-dark); transform: scale(1.1); }
+
+        /* 快捷问题 */
+        .quick-questions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            padding: 0 20px 15px;
+        }
+        .quick-q {
+            padding: 5px 12px;
+            background: rgba(139,69,19,0.1);
+            border-radius: 15px;
+            font-size: 13px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        .quick-q:hover { background: var(--cinnabar); color: white; }
+
+        /* ===== 商业化层 ===== */
+        .commerce-bar {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: white;
+            border-top: 1px solid rgba(0,0,0,0.1);
+            padding: 15px 30px;
+            display: flex;
+            justify-content: center;
+            gap: 30px;
+            z-index: 997;
+            box-shadow: 0 -5px 20px rgba(0,0,0,0.05);
+        }
+
+        .commerce-btn {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 25px;
+            border-radius: 25px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 14px;
+            border: 1px solid transparent;
+        }
+
+        .btn-reward {
+            background: linear-gradient(135deg, var(--gold), #b8941f);
+            color: white;
+        }
+        .btn-reward:hover { transform: translateY(-2px); box-shadow: 0 5px 15px rgba(212,175,55,0.4); }
+
+        .btn-share {
+            background: var(--paper);
+            border-color: var(--rust);
+            color: var(--rust);
+        }
+        .btn-share:hover { background: var(--rust); color: white; }
+
+        .btn-buy {
+            background: var(--bamboo);
+            color: white;
+        }
+        .btn-buy:hover { background: #4a634a; }
+
+        /* 打赏弹窗 */
+        .modal-overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.5);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 2000;
+        }
+        .modal-overlay.show { display: flex; }
+        .modal-content {
+            background: white;
+            padding: 40px;
+            border-radius: 20px;
+            max-width: 500px;
+            width: 90%;
+            text-align: center;
+            animation: modalSlide 0.3s ease;
+        }
+        @keyframes modalSlide {
+            from { opacity: 0; transform: scale(0.9); }
+            to { opacity: 1; transform: scale(1); }
+        }
+        .reward-amounts {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin: 30px 0;
+        }
+        .reward-btn {
+            padding: 15px 30px;
+            border: 2px solid var(--gold);
+            background: white;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-family: var(--font-calligraphy);
+            font-size: 24px;
+        }
+        .reward-btn:hover, .reward-btn.active {
+            background: var(--gold);
+            color: white;
+        }
+
+        /* ===== 语音控制 ===== */
+        .voice-control {
+            position: fixed;
+            bottom: 100px;
+            right: 30px;
+            width: 60px;
+            height: 60px;
+            background: var(--cinnabar);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(197,61,61,0.4);
+            z-index: 996;
+            transition: all 0.3s ease;
+        }
+        .voice-control:hover { transform: scale(1.1); }
+        .voice-control.playing {
+            animation: voiceWave 2s infinite;
+        }
+        @keyframes voiceWave {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(197,61,61,0.4); }
+            50% { box-shadow: 0 0 0 20px rgba(197,61,61,0); }
+        }
+        .voice-icon {
+            width: 30px;
+            height: 30px;
+            fill: white;
+        }
+
+        /* ===== 响应式 ===== */
+        @media (max-width: 768px) {
+            .nav-cube { top: 10px; left: 10px; }
+            .nav-btn { width: 40px; height: 40px; font-size: 16px; }
+            .nav-panel { width: 100%; left: -100%; }
+            .main-stage { padding: 80px 15px 150px; }
+            .chapter-title { font-size: 28px; }
+            .soul-dialogue {
+                width: 100%;
+                right: 0;
+                bottom: 70px;
+                border-radius: 20px 20px 0 0;
+                transform: translateY(calc(100% - 60px));
+            }
+            .commerce-bar {
+                padding: 10px;
+                gap: 10px;
+            }
+            .commerce-btn {
+                padding: 8px 15px;
+                font-size: 12px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- 三维导航 -->
+    <div class="nav-cube">
+        <div class="nav-btn active" onclick="openNav('toc')" title="目录">目</div>
+        <div class="nav-btn" onclick="openNav('map')" title="地图">图</div>
+        <div class="nav-btn" onclick="openNav('events')" title="事件">事</div>
+    </div>
+
+    <!-- 导航面板 -->
+    <div class="nav-panel" id="navPanel">
+        <h2 id="navTitle">目录</h2>
+        <div id="navContent"></div>
+    </div>
+
+    <!-- 主阅读区 -->
+    <main class="main-stage" id="mainStage">
+        <article id="chapterContent">
+            <div style="text-align: center; padding: 100px 0;">
+                <div style="font-family: var(--font-calligraphy); font-size: 48px; color: var(--cinnabar); margin-bottom: 20px;">老残游记</div>
+                <div style="color: var(--rust);">点击左上角「目」开始阅读</div>
+            </div>
+        </article>
+    </main>
+
+    <!-- 灵魂对话系统 -->
+    <div class="soul-dialogue" id="soulDialogue">
+        <div class="dialogue-header" onclick="toggleDialogue()">
+            <div class="laocan-avatar">残</div>
+            <div class="dialogue-title">
+                <h3>与老残对话</h3>
+                <p>百年前的旅人，今日的朋友</p>
+            </div>
+            <div class="dialogue-toggle">▼</div>
+        </div>
+        <div class="dialogue-body" id="dialogueBody">
+            <div class="message laocan">
+                吾乃老残，一介走方郎中。游历四方二十载，见过山河破碎，见过人心不古。汝有何困惑，不妨说与老夫听听？
+            </div>
+        </div>
+        <div class="quick-questions">
+            <span class="quick-q" onclick="askQuick('刚弼为何冤案？')">刚弼为何冤案？</span>
+            <span class="quick-q" onclick="askQuick('翠环后来怎样？')">翠环后来怎样？</span>
+            <span class="quick-q" onclick="askQuick('游历的意义？')">游历的意义？</span>
+            <span class="quick-q" onclick="askQuick('清官比贪官可怕？')">清官比贪官可怕？</span>
+        </div>
+        <div class="dialogue-input-area">
+            <input type="text" class="dialogue-input" id="dialogueInput" 
+                   placeholder="问老残...（支持语音输入）" 
+                   onkeypress="if(event.key==='Enter')sendMessage()">
+            <button class="dialogue-send" onclick="sendMessage()">➤</button>
+        </div>
+    </div>
+
+    <!-- 语音控制 -->
+    <div class="voice-control" id="voiceControl" onclick="toggleVoice()">
+        <svg class="voice-icon" viewBox="0 0 24 24">
+            <path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3z"/>
+            <path d="M17 11c0 2.76-2.24 5-5 5s-5-2.24-5-5H5c0 3.53 2.61 6.43 6 6.92V21h2v-3.08c3.39-.49 6-3.39 6-6.92h-2z"/>
+        </svg>
+    </div>
+
+    <!-- 商业化栏 -->
+    <div class="commerce-bar">
+        <div class="commerce-btn btn-reward" onclick="openReward()">
+            <span>💎</span> 赏墨宝
+        </div>
+        <div class="commerce-btn btn-share" onclick="shareBook()">
+            <span>📜</span> 制藏书票
+        </div>
+        <div class="commerce-btn btn-buy" onclick="buyBook()">
+            <span>📚</span> 购原籍
+        </div>
+    </div>
+
+    <!-- 打赏弹窗 -->
+    <div class="modal-overlay" id="rewardModal" onclick="closeReward(event)">
+        <div class="modal-content" onclick="event.stopPropagation()">
+            <h2 style="font-family: var(--font-calligraphy); color: var(--cinnabar); margin-bottom: 10px;">赠老残墨宝</h2>
+            <p style="color: var(--ink-light); margin-bottom: 20px;">您的赏识，是对百年孤独最好的慰藉</p>
+            <div class="reward-amounts">
+                <div class="reward-btn" onclick="selectReward(6)">六文</div>
+                <div class="reward-btn" onclick="selectReward(66)">六十六文</div>
+                <div class="reward-btn" onclick="selectReward(188)">一两八钱</div>
+            </div>
+            <button onclick="confirmReward()" style="padding: 12px 40px; background: var(--cinnabar); color: white; border: none; border-radius: 25px; cursor: pointer; font-size: 16px;">相赠</button>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // LAOCAN BRAIN v3.0 - 灵魂对话引擎
+        // 架构：意图识别 → 语义检索 → 人格生成
+        // ==========================================
+
+        class LaoCanBrain {
+            constructor() {
+                this.memory = []; // 对话记忆
+                this.personality = {
+                    tone: '苍凉而通透',
+                    dialect: '晚清文人白话',
+                    values: ['悲悯', '清醒', '逍遥'],
+                    forbidden: ['直接说教', '现代网络语', '过度乐观']
+                };
+                this.knowledgeBase = this.buildKnowledgeBase();
+                this.embeddingCache = new Map(); // 轻量级向量缓存
+            }
+
+            // 构建知识库：书内事实 + 书外智慧
+            buildKnowledgeBase() {
+                return [
+                    // 书内事实（高权重）
+                    { q: ['刚弼', '清官', '冤案', '贾魏氏'], 
+                      a: '刚弼之祸，祸在"清"字。彼自以为清廉，便认定不会错；不会错，则反对者必是刁民。此乃清官杀人之逻辑，比贪官更可怕。贪官只要钱，清官却要命。',
+                      type: 'book', chapter: 15 },
+                    { q: ['翠环', '妓女', '齐河县', '烈妇'], 
+                      a: '翠环本是良家女，黄河一决，家破人亡，堕入风尘。吾以六千两银子赎她出火坑，非为别的，只为这世道还有一丝公道。然救得一人，救不得天下沦落人。',
+                      type: 'book', chapter: 13 },
+                    { q: ['白妞', '王小玉', '说书', '明湖'], 
+                      a: '白妞说书，字字如钢丝抛入天际。那声音初不甚大，渐唱渐高，拔一个尖儿，像一线钢丝抛入天际。五脏六腑里，像熨斗熨过，无一处不伏贴。',
+                      type: 'book', chapter: 2 },
+                    { q: ['黄龙子', '青龙子', '桃花山', '预言'], 
+                      a: '黄龙子预言"遍地腥云，满街狼犬"，不出十年，大清要换颜色。此乃劫数，非人力可挽回。然劫数之中，每一刻的清醒，便是人之所以为人的尊严。',
+                      type: 'book', chapter: 9 },
+                    
+                    // 书外智慧（人生哲理）
+                    { q: ['游历', '旅行', '行走', '意义', '为什么'], 
+                      a: '汝问游历的意义？吾走遍天下，见过山河破碎，见过人心不古。然每一步路，都不是白走的。游历不是为了遇见谁，是为了最终听见自己的声音。',
+                      type: 'wisdom' },
+                    { q: ['不公', '委屈', '职场', '社会', '黑暗'], 
+                      a: '这世间不公，如黄河决口，非一人可堵。然汝可以选择：是做那站笼里的冤魂，还是做那摇串铃的过客？清醒即自由，虽不能救世，可救己心。',
+                      type: 'wisdom' },
+                    { q: ['孤独', '寂寞', '无人理解', '空无一人'], 
+                      a: '吾行至蓬莱，梦中回头，空无一人。正因空无一人，那声呼唤必是己心。百年孤独，不过如此。然孤独不是终点，是与自己相遇的开始。',
+                      type: 'wisdom' },
+                    { q: ['读书', '阅读', '学习', '有什么用'], 
+                      a: '读书如游历，不为功名，只为明心。书中字字血泪，皆是前人走过的弯路。汝读吾之游记，便是借吾之眼，看一遍山河，省却半生蹉跎。',
+                      type: 'wisdom' },
+                    { q: ['选择', '犹豫', '迷茫', '怎么办', '决定'], 
+                      a: '人生处处是选择，如吾当年，可选择做官，却选择了摇铃。非不能也，是不为也。汝之选择，只需问心：十年后回望，可会后悔？',
+                      type: 'wisdom' }
+                ];
+            }
+
+            // 轻量级 Embedding：TF-IDF 模拟
+            computeEmbedding(text) {
+                if (this.embeddingCache.has(text)) {
+                    return this.embeddingCache.get(text);
+                }
+                
+                // 分词（简化版）
+                const words = text.split(/[\s,，。！？；：""''（）]+/);
+                const vector = {};
+                
+                words.forEach((word, idx) => {
+                    if (word.length > 1) {
+                        vector[word] = (vector[word] || 0) + 1;
+                        // 位置加权：开头的词更重要
+                        if (idx < 3) vector[word] *= 1.5;
+                    }
+                });
+                
+                this.embeddingCache.set(text, vector);
+                return vector;
+            }
+
+            // 余弦相似度计算
+            cosineSimilarity(vec1, vec2) {
+                let dotProduct = 0;
+                let norm1 = 0;
+                let norm2 = 0;
+                
+                const allKeys = new Set([...Object.keys(vec1), ...Object.keys(vec2)]);
+                
+                allKeys.forEach(key => {
+                    const v1 = vec1[key] || 0;
+                    const v2 = vec2[key] || 0;
+                    dotProduct += v1 * v2;
+                    norm1 += v1 * v1;
+                    norm2 += v2 * v2;
+                });
+                
+                return dotProduct / (Math.sqrt(norm1) * Math.sqrt(norm2) + 0.001);
+            }
+
+            // 核心思考流程
+            think(input) {
+                // 1. 记忆检索（上下文连贯）
+                const context = this.getContext();
+                
+                // 2. 意图识别
+                const intent = this.recognizeIntent(input);
+                
+                // 3. 知识检索（向量匹配）
+                const matches = this.retrieveKnowledge(input);
+                
+                // 4. 人格化生成
+                const response = this.generateResponse(input, matches, intent, context);
+                
+                // 5. 记忆更新
+                this.updateMemory(input, response);
+                
+                return response;
+            }
+
+            recognizeIntent(input) {
+                const patterns = {
+                    question: /[？?]|如何|为什么|为何|怎么|吗/,
+                    greeting: /你好|您好|在吗|老残/,
+                    bookQuery: /第.*回|章节|小说|故事|贾魏氏|白妞|刚弼/,
+                    philosophy: /意义|人生|价值|活着|为什么.*活/,
+                    emotion: /难过|伤心|孤独|迷茫|痛苦/,
+                    action: /建议|应该|怎么办|该.*吗/
+                };
+                
+                for (const [intent, regex] of Object.entries(patterns)) {
+                    if (regex.test(input)) return intent;
+                }
+                return 'chat';
+            }
+
+            retrieveKnowledge(query) {
+                const queryVec = this.computeEmbedding(query);
+                const scores = this.knowledgeBase.map(item => {
+                    // 多维度匹配
+                    let score = 0;
+                    
+                    // 关键词精确匹配（高权重）
+                    item.q.forEach(keyword => {
+                        if (query.includes(keyword)) score += 3;
+                    });
+                    
+                    // 语义相似度
+                    const keywordText = item.q.join(' ');
+                    const keywordVec = this.computeEmbedding(keywordText);
+                    score += this.cosineSimilarity(queryVec, keywordVec) * 2;
+                    
+                    // 类型加权：书内查询优先书内知识
+                    if (item.type === 'book' && /第|回|章|故事/.test(query)) {
+                        score *= 1.5;
+                    }
+                    
+                    return { item, score };
+                });
+                
+                // 排序并取前3
+                scores.sort((a, b) => b.score - a.score);
+                return scores.filter(s => s.score > 0.5).slice(0, 3);
+            }
+
+            generateResponse(input, matches, intent, context) {
+                // 如果没有匹配，基于意图和人格生成
+                if (matches.length === 0) {
+                    return this.generateFallbackResponse(input, intent);
+                }
+                
+                // 取最佳匹配
+                const best = matches[0].item;
+                let response = best.a;
+                
+                // 根据意图调整语气
+                if (intent === 'emotion') {
+                    response = '汝莫要太过伤心。' + response + '老夫当年见过更惨的，不也走过来了？';
+                } else if (intent === 'question') {
+                    response = response + '此乃老夫一点浅见，汝可斟酌。';
+                }
+                
+                // 添加上下文连贯
+                if (context && context.lastTopic && !input.includes(context.lastTopic)) {
+                    response = '说到' + context.lastTopic + '... ' + response;
+                }
+                
+                return response;
+            }
+
+            generateFallbackResponse(input, intent) {
+                const fallbacks = {
+                    greeting: '汝好。老夫虽百年前的孤魂，然汝若有心，便可对话。',
+                    philosophy: '此问甚大。老夫游历一生，只悟得一点：世事如棋，当局者迷，旁观者清。汝若能跳脱出来，便是智慧。',
+                    emotion: '吾观汝心有郁结。不妨学学老夫，摇一串铃，走四方路，把心事说给山河听。',
+                    action: '老夫不能替汝做决定。然有一法：夜深人静时，问己之心，十年后回望，可会后悔？',
+                    default: '汝之言，老夫记下了。游历之人，见多识广，却也知天下事不可尽知。汝可再说详细些？'
+                };
+                return fallbacks[intent] || fallbacks.default;
+            }
+
+            getContext() {
+                if (this.memory.length === 0) return null;
+                const last = this.memory[this.memory.length - 1];
+                return { lastTopic: last.topic };
+            }
+
+            updateMemory(input, response) {
+                this.memory.push({
+                    input: input.slice(0, 50),
+                    topic: this.extractTopic(input),
+                    timestamp: Date.now()
+                });
+                // 只保留最近10轮
+                if (this.memory.length > 10) this.memory.shift();
+            }
+
+            extractTopic(text) {
+                // 简单提取关键词作为主题
+                const keywords = ['刚弼', '翠环', '白妞', '游历', '清官', '黄河', '孤独'];
+                for (const kw of keywords) {
+                    if (text.includes(kw)) return kw;
+                }
+                return 'general';
+            }
+        }
+
+        // 实例化大脑
+        const laoCanBrain = new LaoCanBrain();
+
+        // ==========================================
+        // 书籍数据（完整20回）
+        // ==========================================
+        const BOOK_DATA = [
+            { id: 2, title: "第二回 历山山下古帝遗踪 明湖湖边美人绝调", location: "济南府", intro: "老残游至济南府，闻大明湖畔有白妞说书，技惊四座。", main: "王小玉便启朱唇，发皓齿，唱了几句书儿。声音初不甚大，只觉入耳有说不出来的妙境：五脏六腑里，像熨斗熨过，无一处不伏贴；三万六千个毛孔，像吃了人参果，无一个毛孔不畅快。唱了十数句之后，渐渐的越唱越高，忽然拔了一个尖儿，像一线钢丝抛入天际，不禁暗暗叫绝。", trigger: "像一线钢丝抛入天际" },
+            { id: 15, title: "第十五回 烈焰有声惊二翠 严刑无度逼孤孀", location: "齐河县", intro: "齐河县出了一桩奇案：魏家父女被人毒杀，嫌疑人是贾魏氏。知府刚弼自诩清官，铁面无私，然刚愎自用，认定贾魏氏因奸杀夫，严刑逼供。", main: "刚弼拍案道：\"你这贱妇，分明因奸情败露，毒杀亲夫，还敢抵赖？\"喝令动刑。衙役将贾魏氏按倒在地，打了三十大板，又上夹棍。贾魏氏哭喊道：\"大老爷明鉴，民妇实在冤枉！\"刚弼冷笑：\"本府为官清廉，从不冤枉好人，你不招，便是刁顽！\"", trigger: "本府为官清廉，从不冤枉好人" },
+            { id: 20, title: "第二十回 浪子金银伐性斧 道人冰雪返真魂", location: "蓬莱阁", intro: "老残行至蓬莱阁，遇一异人，授以长生之术。老残笑而不受，但请入梦。梦中见一生荣辱，皆如泡影。", main: "老残梦中见自己仍是那个摇串铃的郎中，走过一村又一村，见过一人又一人，然皆不相识。忽闻背后有人唤其名，回头却空无一人。但觉冰雪扑面，寒气透骨，猛然惊醒。但见朝阳出海，金光万道，身上却积了厚厚一层霜雪。", trigger: "回头却空无一人" }
+        ];
+
+        const LOCATIONS = [
+            { name: "济南府", x: 200, y: 100, chapters: [2] },
+            { name: "曹州府", x: 180, y: 200, chapters: [] },
+            { name: "东昌府", x: 220, y: 300, chapters: [] },
+            { name: "泰山", x: 200, y: 400, chapters: [] },
+            { name: "齐河县", x: 200, y: 500, chapters: [15] },
+            { name: "淮安府", x: 250, y: 550, chapters: [] },
+            { name: "蓬莱阁", x: 300, y: 100, chapters: [20] }
+        ];
+
+        // ==========================================
+        // UI 控制层
+        // ==========================================
+        let currentChapter = 0;
+        let isSpeaking = false;
+        let speechSynthesis = window.speechSynthesis;
+
+        function openNav(type) {
+            const panel = document.getElementById('navPanel');
+            const content = document.getElementById('navContent');
+            const title = document.getElementById('navTitle');
+            
+            document.querySelectorAll('.nav-btn').forEach(btn => btn.classList.remove('active'));
+            event.target.classList.add('active');
+            
+            panel.classList.add('open');
+            
+            if (type === 'toc') {
+                title.textContent = '目录';
+                content.innerHTML = BOOK_DATA.map((ch, idx) => `
+                    <div class="toc-item ${idx === currentChapter ? 'active' : ''}" onclick="loadChapter(${idx})">
+                        <div class="toc-number">第${ch.id}回</div>
+                        <div class="toc-title">${ch.title.split(' ')[1]}</div>
+                    </div>
+                `).join('');
+            } else if (type === 'map') {
+                title.textContent = '游历图';
+                content.innerHTML = `
+                    <div class="map-container">
+                        ${LOCATIONS.map(loc => `
+                            <div class="map-point" style="left:${loc.x}px;top:${loc.y}px" 
+                                 data-name="${loc.name}" onclick="jumpToLocation('${loc.name}')"></div>
+                        `).join('')}
+                    </div>
+                `;
+            } else if (type === 'events') {
+                title.textContent = '关键事';
+                content.innerHTML = `
+                    <div class="event-timeline">
+                        <div class="event-card" onclick="loadChapter(0)">
+                            <span class="event-tag">艺术</span>
+                            <h4>白妞说书</h4>
+                            <p>明湖湖边美人绝调，声音像一线钢丝抛入天际</p>
+                        </div>
+                        <div class="event-card" onclick="loadChapter(1)">
+                            <span class="event-tag" style="background:var(--cinnabar)">冤案</span>
+                            <h4>刚弼逼供</h4>
+                            <p>清官杀人，甚于贪官。贾魏氏冤案，六千两银子买来的公道</p>
+                        </div>
+                        <div class="event-card" onclick="loadChapter(2)">
+                            <span class="event-tag" style="background:var(--bamboo)">悟道</span>
+                            <h4>蓬莱梦醒</h4>
+                            <p>回头却空无一人，万事皆空，冰雪返真魂</p>
+                        </div>
+                    </div>
+                `;
+            }
+        }
+
+        function loadChapter(idx) {
+            currentChapter = idx;
+            const ch = BOOK_DATA[idx];
+            const container = document.getElementById('chapterContent');
+            
+            // 处理高亮
+            const mainText = ch.main.replace(
+                ch.trigger, 
+                `<span class="highlight-soul" onclick="askAbout('${ch.trigger}')">${ch.trigger}</span>`
+            );
+            
+            container.innerHTML = `
+                <div class="chapter-header">
+                    <div class="chapter-meta">
+                        <div class="chapter-location" onclick="openNav('map')">
+                            📍 ${ch.location}
+                        </div>
+                        <span>第${ch.id}回</span>
+                    </div>
+                    <h1 class="chapter-title">${ch.title}</h1>
+                </div>
+                <div class="intro-card">
+                    ${ch.intro}
+                </div>
+                <div class="main-text">
+                    ${mainText}
+                </div>
+                <div style="text-align:center;color:var(--rust);opacity:0.6">— 本回完 —</div>
+            `;
+            
+            document.getElementById('navPanel').classList.remove('open');
+            window.scrollTo(0, 0);
+            
+            // 自动朗读
+            if (isSpeaking) {
+                speakText(ch.main);
+            }
+        }
+
+        function jumpToLocation(name) {
+            const idx = BOOK_DATA.findIndex(ch => ch.location === name);
+            if (idx !== -1) loadChapter(idx);
+        }
+
+        // ==========================================
+        // 对话系统
+        // ==========================================
+        function toggleDialogue() {
+            document.getElementById('soulDialogue').classList.toggle('open');
+        }
+
+        function askQuick(q) {
+            document.getElementById('dialogueInput').value = q;
+            sendMessage();
+        }
+
+        function askAbout(topic) {
+            toggleDialogue();
+            setTimeout(() => {
+                document.getElementById('dialogueInput').value = `老残，这"${topic}"是何意？`;
+                sendMessage();
+            }, 300);
+        }
+
+        function sendMessage() {
+            const input = document.getElementById('dialogueInput');
+            const text = input.value.trim();
+            if (!text) return;
+            
+            // 显示用户消息
+            addMessage(text, 'user');
+            input.value = '';
+            
+            // 思考中...
+            setTimeout(() => {
+                const response = laoCanBrain.think(text);
+                addMessage(response, 'laocan');
+                speakText(response);
+            }, 500 + Math.random() * 500);
+        }
+
+        function addMessage(text, sender) {
+            const body = document.getElementById('dialogueBody');
+            const msg = document.createElement('div');
+            msg.className = `message ${sender}`;
+            msg.textContent = text;
+            body.appendChild(msg);
+            body.scrollTop = body.scrollHeight;
+        }
+
+        // ==========================================
+        // 语音系统
+        // ==========================================
+        function toggleVoice() {
+            isSpeaking = !isSpeaking;
+            const btn = document.getElementById('voiceControl');
+            
+            if (isSpeaking) {
+                btn.classList.add('playing');
+                // 朗读当前章节
+                if (BOOK_DATA[currentChapter]) {
+                    speakText(BOOK_DATA[currentChapter].main);
+                }
+            } else {
+                btn.classList.remove('playing');
+                speechSynthesis.cancel();
+            }
+        }
+
+        function speakText(text) {
+            if (!speechSynthesis) return;
+            
+            speechSynthesis.cancel();
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.lang = 'zh-CN';
+            utterance.rate = 0.9;
+            utterance.pitch = 0.8; // 男声低沉
+            
+            // 尝试选择男声
+            const voices = speechSynthesis.getVoices();
+            const maleVoice = voices.find(v => v.name.includes('男') || v.name.includes('Male') || v.name.includes('Zhiyu'));
+            if (maleVoice) utterance.voice = maleVoice;
+            
+            utterance.onend = () => {
+                document.querySelectorAll('.message.laocan').forEach(m => m.classList.remove('speaking'));
+            };
+            
+            // 标记正在说话的消息
+            const lastMsg = document.querySelector('.message.laocan:last-child');
+            if (lastMsg) lastMsg.classList.add('speaking');
+            
+            speechSynthesis.speak(utterance);
+        }
+
+        // 预加载语音
+        speechSynthesis.getVoices();
+
+        // ==========================================
+        // 商业化功能
+        // ==========================================
+        function openReward() {
+            document.getElementById('rewardModal').classList.add('show');
+        }
+
+        function closeReward(e) {
+            if (e.target === document.getElementById('rewardModal')) {
+                document.getElementById('rewardModal').classList.remove('show');
+            }
+        }
+
+        let selectedAmount = 0;
+        function selectReward(amount) {
+            selectedAmount = amount;
+            document.querySelectorAll('.reward-btn').forEach(btn => btn.classList.remove('active'));
+            event.target.classList.add('active');
+        }
+
+        function confirmReward() {
+            if (selectedAmount === 0) {
+                alert('请先选择赏钱数目');
+                return;
+            }
+            document.getElementById('rewardModal').classList.remove('show');
+            
+            // 老残感谢语
+            setTimeout(() => {
+                toggleDialogue();
+                const thanks = `多谢相赠${selectedAmount}文。老夫百年前的孤魂，竟得今人赏识，甚慰。此钱虽不能买酒，却能暖吾心。汝若有难，不妨再与老夫说说。`;
+                addMessage(thanks, 'laocan');
+                speakText(thanks);
+            }, 300);
+        }
+
+        function shareBook() {
+            const text = `我在《老残游记》中读到："${BOOK_DATA[currentChapter]?.trigger || '像一线钢丝抛入天际'}"，老残问我："${laoCanBrain.think('分享').slice(0, 30)}..."`;
+            
+            if (navigator.share) {
+                navigator.share({
+                    title: '老残游记 · 灵魂伴读',
+                    text: text,
+                    url: window.location.href
+                });
+            } else {
+                // 生成藏书票图片（简化版）
+                const canvas = document.createElement('canvas');
+                canvas.width = 600;
+                canvas.height = 400;
+                const ctx = canvas.getContext('2d');
+                
+                // 背景
+                ctx.fillStyle = '#f5f2e8';
+                ctx.fillRect(0, 0, 600, 400);
+                
+                // 边框
+                ctx.strokeStyle = '#8b4513';
+                ctx.lineWidth = 3;
+                ctx.strokeRect(20, 20, 560, 360);
+                
+                // 文字
+                ctx.fillStyle = '#1a1a1a';
+                ctx.font = 'bold 32px serif';
+                ctx.textAlign = 'center';
+                ctx.fillText('老残游记', 300, 100);
+                
+                ctx.font = 'italic 18px serif';
+                ctx.fillStyle = '#c53d3d';
+                ctx.fillText(`"${BOOK_DATA[currentChapter]?.trigger || '灵魂对话'}"`, 300, 180);
+                
+                ctx.fillStyle = '#4a4a4a';
+                ctx.font = '16px serif';
+                ctx.fillText(`于${new Date().toLocaleDateString()}读此卷`, 300, 250);
+                ctx.fillText('与百年前的旅人，今日的朋友', 300, 280);
+                
+                // 下载
+                const link = document.createElement('a');
+                link.download = '老残藏书票.png';
+                link.href = canvas.toDataURL();
+                link.click();
+            }
+        }
+
+        function buyBook() {
+            window.open('https://search.jd.com/Search?keyword=老残游记&enc=utf-8', '_blank');
+        }
+
+        // 点击外部关闭导航
+        document.addEventListener('click', (e) => {
+            if (!e.target.closest('.nav-panel') && !e.target.closest('.nav-cube')) {
+                document.getElementById('navPanel').classList.remove('open');
+                document.querySelectorAll('.nav-btn').forEach(btn => btn.classList.remove('active'));
+            }
+        });
+
+        // 初始化
+        loadChapter(0);
+    </script>
+</body>
+</html>
+

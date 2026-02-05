@@ -1,0 +1,970 @@
+
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>老残游记 - 山河残卷</title>
+    
+    <!-- Google Fonts 加载 - 带备用方案 -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&family=Noto+Serif+SC:wght@400;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        /* ===== CSS 变量系统 ===== */
+        :root {
+            --paper: #f2f0e4;
+            --paper-dark: #e8e4d4;
+            --ink: #2b2b2b;
+            --cinnabar: #b22c2c;
+            --cinnabar-light: #d4a5a5;
+            --rust: #8b5a2b;
+            --shadow: rgba(0,0,0,0.1);
+            --font-serif: 'Noto Serif SC', 'Source Han Serif SC', 'SimSun', 'STSong', serif;
+            --font-calligraphy: 'Ma Shan Zheng', 'KaiTi', 'STKaiti', cursive;
+            --nav-width: 220px;
+            --sidebar-width: 300px;
+        }
+
+        /* ===== 重置与基础 ===== */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: var(--font-serif);
+            background: var(--paper);
+            color: var(--ink);
+            line-height: 1.8;
+            overflow-x: hidden;
+        }
+
+        /* 纸张纹理背景 */
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image: 
+                repeating-linear-gradient(90deg, transparent, transparent 2px, rgba(139,90,43,0.03) 2px, rgba(139,90,43,0.03) 4px),
+                repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(139,90,43,0.03) 2px, rgba(139,90,43,0.03) 4px);
+            pointer-events: none;
+            z-index: -1;
+        }
+
+        /* ===== 加载动画 ===== */
+        #loading {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: var(--paper);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 9999;
+            transition: opacity 0.5s ease;
+        }
+
+        .ink-drop {
+            width: 20px;
+            height: 20px;
+            background: var(--ink);
+            border-radius: 50%;
+            animation: drip 2s infinite;
+            margin-bottom: 20px;
+        }
+
+        @keyframes drip {
+            0% { transform: translateY(-50px) scale(0.8); opacity: 0; }
+            50% { transform: translateY(0) scale(1); opacity: 1; }
+            100% { transform: translateY(50px) scale(0.8); opacity: 0; }
+        }
+
+        .loading-text {
+            font-family: var(--font-calligraphy);
+            font-size: 24px;
+            color: var(--rust);
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 0.6; }
+            50% { opacity: 1; }
+        }
+
+        /* ===== 错误提示 ===== */
+        #error-message {
+            display: none;
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: var(--paper-dark);
+            border: 2px solid var(--cinnabar);
+            padding: 40px;
+            text-align: center;
+            border-radius: 8px;
+            box-shadow: 0 10px 30px var(--shadow);
+            z-index: 10000;
+        }
+
+        #error-message h2 {
+            color: var(--cinnabar);
+            font-family: var(--font-calligraphy);
+            margin-bottom: 15px;
+        }
+
+        /* ===== 主布局 Grid ===== */
+        .app-container {
+            display: grid;
+            grid-template-columns: var(--nav-width) 1fr var(--sidebar-width);
+            min-height: 100vh;
+            max-width: 1920px;
+            margin: 0 auto;
+        }
+
+        /* ===== 左栏：山河卷导航 ===== */
+        .nav-panel {
+            background: linear-gradient(to right, var(--paper-dark), var(--paper));
+            border-right: 1px solid rgba(139,90,43,0.2);
+            padding: 40px 20px;
+            position: sticky;
+            top: 0;
+            height: 100vh;
+            overflow-y: auto;
+        }
+
+        .nav-title {
+            writing-mode: vertical-rl;
+            text-orientation: upright;
+            font-family: var(--font-calligraphy);
+            font-size: 32px;
+            color: var(--ink);
+            margin: 0 auto 40px;
+            letter-spacing: 8px;
+        }
+
+        .nav-subtitle {
+            writing-mode: vertical-rl;
+            text-orientation: upright;
+            font-size: 14px;
+            color: var(--rust);
+            margin: 0 auto 60px;
+            letter-spacing: 4px;
+        }
+
+        .location-list {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 30px;
+            position: relative;
+        }
+
+        /* 连接线 */
+        .location-list::before {
+            content: '';
+            position: absolute;
+            left: 50%;
+            top: 10px;
+            bottom: 10px;
+            width: 1px;
+            background: linear-gradient(to bottom, transparent, var(--rust), transparent);
+            transform: translateX(-50%);
+        }
+
+        .location-item {
+            writing-mode: vertical-rl;
+            text-orientation: upright;
+            font-size: 16px;
+            color: var(--ink);
+            opacity: 0.6;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            position: relative;
+            padding: 10px 0;
+            letter-spacing: 2px;
+        }
+
+        .location-item:hover {
+            opacity: 1;
+            color: var(--cinnabar);
+        }
+
+        .location-item.active {
+            opacity: 1;
+            color: var(--cinnabar);
+            font-weight: 600;
+        }
+
+        .location-item.active::before {
+            content: '';
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            transform: translate(-50%, -50%);
+            width: 12px;
+            height: 12px;
+            background: var(--cinnabar);
+            border-radius: 50%;
+            box-shadow: 0 0 0 3px var(--paper), 0 0 0 5px var(--cinnabar-light);
+        }
+
+        /* ===== 中栏：正文阅读区 ===== */
+        .reader-panel {
+            padding: 60px 80px;
+            max-width: 900px;
+            margin: 0 auto;
+            position: relative;
+        }
+
+        .chapter-header {
+            text-align: center;
+            margin-bottom: 50px;
+            padding-bottom: 30px;
+            border-bottom: 1px solid rgba(139,90,43,0.2);
+        }
+
+        .chapter-number {
+            font-family: var(--font-calligraphy);
+            font-size: 18px;
+            color: var(--rust);
+            margin-bottom: 10px;
+        }
+
+        .chapter-title {
+            font-family: var(--font-calligraphy);
+            font-size: 36px;
+            color: var(--ink);
+            line-height: 1.4;
+        }
+
+        .intro-box {
+            background: rgba(139,90,43,0.05);
+            border-left: 3px solid var(--rust);
+            padding: 20px 25px;
+            margin-bottom: 40px;
+            border-radius: 0 8px 8px 0;
+        }
+
+        .intro-label {
+            font-family: var(--font-calligraphy);
+            font-size: 18px;
+            color: var(--rust);
+            margin-bottom: 10px;
+        }
+
+        .intro-text {
+            font-size: 15px;
+            color: var(--ink);
+            opacity: 0.9;
+            line-height: 1.9;
+        }
+
+        .main-text {
+            font-size: 18px;
+            line-height: 2.2;
+            text-align: justify;
+            margin-bottom: 40px;
+        }
+
+        /* 高亮触发句 */
+        .highlight-trigger {
+            border-bottom: 2px solid var(--cinnabar);
+            cursor: pointer;
+            transition: all 0.3s ease;
+            position: relative;
+            padding: 0 2px;
+        }
+
+        .highlight-trigger:hover {
+            background: rgba(178,44,44,0.1);
+            border-bottom-width: 3px;
+        }
+
+        .highlight-trigger::after {
+            content: '';
+            position: absolute;
+            right: -8px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 6px;
+            height: 6px;
+            background: var(--cinnabar);
+            border-radius: 50%;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        .highlight-trigger:hover::after {
+            opacity: 1;
+        }
+
+        .chapter-end {
+            text-align: center;
+            color: var(--rust);
+            opacity: 0.6;
+            margin-top: 60px;
+            font-size: 14px;
+        }
+
+        /* ===== 右栏：朱批区 ===== */
+        .sidebar-panel {
+            background: linear-gradient(to left, var(--paper-dark), var(--paper));
+            border-left: 1px solid rgba(139,90,43,0.2);
+            padding: 40px 30px;
+            position: sticky;
+            top: 0;
+            height: 100vh;
+            overflow-y: auto;
+        }
+
+        .sidebar-header {
+            text-align: center;
+            margin-bottom: 40px;
+        }
+
+        .sidebar-title {
+            font-family: var(--font-calligraphy);
+            font-size: 48px;
+            color: var(--cinnabar);
+            margin-bottom: 10px;
+        }
+
+        .sidebar-divider {
+            width: 60px;
+            height: 2px;
+            background: var(--cinnabar);
+            margin: 0 auto;
+        }
+
+        .annotation-box {
+            opacity: 0;
+            transform: translateX(20px);
+            transition: all 0.4s ease;
+        }
+
+        .annotation-box.active {
+            opacity: 1;
+            transform: translateX(0);
+        }
+
+        .question-section {
+            margin-bottom: 30px;
+        }
+
+        .section-label {
+            font-family: var(--font-calligraphy);
+            font-size: 24px;
+            color: var(--rust);
+            margin-bottom: 15px;
+        }
+
+        .question-text {
+            font-size: 16px;
+            color: var(--ink);
+            font-style: italic;
+            line-height: 1.8;
+            padding-left: 15px;
+            border-left: 2px solid var(--rust);
+        }
+
+        .insight-section {
+            background: rgba(178,44,44,0.05);
+            padding: 20px;
+            border-radius: 8px;
+            border: 1px solid rgba(178,44,44,0.2);
+        }
+
+        .insight-text {
+            font-size: 16px;
+            color: var(--cinnabar);
+            line-height: 1.9;
+            font-weight: 500;
+        }
+
+        .collected-badge {
+            text-align: center;
+            margin-top: 30px;
+            padding: 15px;
+            color: var(--cinnabar);
+            font-size: 14px;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        .collected-badge.show {
+            opacity: 1;
+        }
+
+        .collected-badge::before {
+            content: '●';
+            margin-right: 8px;
+        }
+
+        .hint-text {
+            text-align: center;
+            color: var(--rust);
+            opacity: 0.6;
+            font-size: 14px;
+            margin-top: 100px;
+            line-height: 1.8;
+        }
+
+        /* ===== 铁串铃播放器 ===== */
+        .audio-control {
+            position: fixed;
+            bottom: 40px;
+            right: 40px;
+            width: 60px;
+            height: 60px;
+            background: var(--rust);
+            border-radius: 50%;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+            transition: all 0.3s ease;
+            z-index: 100;
+        }
+
+        .audio-control:hover {
+            transform: scale(1.1);
+            box-shadow: 0 6px 20px rgba(0,0,0,0.3);
+        }
+
+        .audio-control.playing {
+            animation: ring 2s infinite;
+        }
+
+        @keyframes ring {
+            0%, 100% { transform: rotate(0deg); }
+            25% { transform: rotate(5deg); }
+            75% { transform: rotate(-5deg); }
+        }
+
+        .bell-icon {
+            width: 30px;
+            height: 30px;
+            fill: white;
+        }
+
+        .audio-waves {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            border: 2px solid var(--rust);
+            opacity: 0;
+            transition: all 0.3s ease;
+        }
+
+        .audio-control.playing .audio-waves {
+            animation: wave 2s infinite;
+        }
+
+        @keyframes wave {
+            0% { transform: scale(1); opacity: 0.6; }
+            100% { transform: scale(1.5); opacity: 0; }
+        }
+
+        /* ===== 移动端适配 ===== */
+        .mobile-menu-btn {
+            display: none;
+            position: fixed;
+            top: 20px;
+            left: 20px;
+            z-index: 200;
+            width: 40px;
+            height: 40px;
+            background: var(--paper);
+            border: 1px solid var(--rust);
+            border-radius: 4px;
+            cursor: pointer;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .mobile-menu-btn span {
+            width: 20px;
+            height: 2px;
+            background: var(--rust);
+            transition: all 0.3s ease;
+        }
+
+        .mobile-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+            z-index: 150;
+        }
+
+        @media (max-width: 768px) {
+            .app-container {
+                grid-template-columns: 1fr;
+            }
+
+            .nav-panel {
+                position: fixed;
+                left: -100%;
+                width: 80%;
+                max-width: 300px;
+                z-index: 200;
+                transition: left 0.3s ease;
+            }
+
+            .nav-panel.open {
+                left: 0;
+            }
+
+            .reader-panel {
+                padding: 80px 20px 40px;
+            }
+
+            .sidebar-panel {
+                position: fixed;
+                bottom: -100%;
+                left: 0;
+                width: 100%;
+                height: 60vh;
+                z-index: 180;
+                border-radius: 20px 20px 0 0;
+                transition: bottom 0.3s ease;
+            }
+
+            .sidebar-panel.open {
+                bottom: 0;
+            }
+
+            .mobile-menu-btn {
+                display: flex;
+            }
+
+            .mobile-overlay.show {
+                display: block;
+            }
+
+            .chapter-title {
+                font-size: 24px;
+            }
+
+            .main-text {
+                font-size: 16px;
+            }
+        }
+
+        /* ===== 打印优化 ===== */
+        @media print {
+            .nav-panel, .sidebar-panel, .audio-control, .mobile-menu-btn {
+                display: none;
+            }
+            .reader-panel {
+                max-width: 100%;
+                padding: 20px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- 加载动画 -->
+    <div id="loading">
+        <div class="ink-drop"></div>
+        <div class="loading-text">墨韵加载中...</div>
+    </div>
+
+    <!-- 错误提示 -->
+    <div id="error-message">
+        <h2>载卷失败</h2>
+        <p>数据未能加载，请检查网络连接或刷新重试。</p>
+        <button onclick="location.reload()" style="margin-top: 20px; padding: 10px 20px; background: var(--cinnabar); color: white; border: none; border-radius: 4px; cursor: pointer;">重试</button>
+    </div>
+
+    <!-- 移动端菜单按钮 -->
+    <div class="mobile-menu-btn" onclick="toggleMobileMenu()">
+        <span></span>
+        <span></span>
+        <span></span>
+    </div>
+
+    <!-- 移动端遮罩 -->
+    <div class="mobile-overlay" onclick="closeMobilePanels()"></div>
+
+    <!-- 主应用容器 -->
+    <div class="app-container">
+        <!-- 左栏：山河卷导航 -->
+        <nav class="nav-panel" id="navPanel">
+            <div class="nav-title">老残游记</div>
+            <div class="nav-subtitle">山河卷</div>
+            <div class="location-list" id="locationList">
+                <!-- 动态生成 -->
+            </div>
+        </nav>
+
+        <!-- 中栏：正文阅读区 -->
+        <main class="reader-panel" id="readerPanel">
+            <article id="chapterContent">
+                <!-- 动态生成 -->
+            </article>
+        </main>
+
+        <!-- 右栏：朱批区 -->
+        <aside class="sidebar-panel" id="sidebarPanel">
+            <div class="sidebar-header">
+                <div class="sidebar-title">朱批</div>
+                <div class="sidebar-divider"></div>
+            </div>
+            <div id="annotationContainer">
+                <div class="hint-text">
+                    点击正文下划线处<br>查看批注
+                </div>
+            </div>
+        </aside>
+    </div>
+
+    <!-- 铁串铃音频控制 -->
+    <div class="audio-control" id="audioControl" onclick="toggleAudio()">
+        <div class="audio-waves"></div>
+        <svg class="bell-icon" viewBox="0 0 24 24">
+            <path d="M12 2C10.9 2 10 2.9 10 4C10 4.1 10 4.2 10.1 4.3C7.6 5.2 5.8 7.6 5.8 10.4V16L4 18V19H20V18L18.2 16V10.4C18.2 7.6 16.4 5.2 13.9 4.3C14 4.2 14 4.1 14 4C14 2.9 13.1 2 12 2M12 22C13.1 22 14 21.1 14 20H10C10 21.1 10.9 22 12 22Z"/>
+        </svg>
+    </div>
+
+    <!-- 音频元素 -->
+    <audio id="bgm" loop>
+        <source src="interaction.mp3" type="audio/mpeg">
+    </audio>
+
+    <script>
+        // ===== 数据配置 =====
+        // 内置 JSON 数据，避免外部加载失败
+        const BOOK_DATA = [
+            {
+                "id": 2,
+                "title_text": "第二回 历山山下古帝遗踪 明湖湖边美人绝调",
+                "intro_text": "老残游至济南府，闻大明湖畔有白妞说书，技惊四座。是夜月华如水，游人如织，一曲梨花大鼓，唱尽人间悲欢。",
+                "main_text": "王小玉便启朱唇，发皓齿，唱了几句书儿。声音初不甚大，只觉入耳有说不出来的妙境：五脏六腑里，像熨斗熨过，无一处不伏贴；三万六千个毛孔，像吃了人参果，无一个毛孔不畅快。唱了十数句之后，渐渐的越唱越高，忽然拔了一个尖儿，像一线钢丝抛入天际，不禁暗暗叫绝。",
+                "interaction": {
+                    "trigger_text": "像一线钢丝抛入天际",
+                    "question_text": "世人为何偏爱以声喻形，以无形写有形？",
+                    "insight_text": "正因听觉之美最难捉摸，故须借最坚韧、最凌厉之物方能传其神韵。"
+                },
+                "location": "济南府"
+            },
+            {
+                "id": 15,
+                "title_text": "第十五回 烈焰有声惊二翠 严刑无度逼孤孀",
+                "intro_text": "齐河县出了一桩奇案：魏家父女被人毒杀，嫌疑人是贾魏氏。知府刚弼自诩清官，铁面无私，然刚愎自用，认定贾魏氏因奸杀夫，严刑逼供。",
+                "main_text": "刚弼拍案道：\"你这贱妇，分明因奸情败露，毒杀亲夫，还敢抵赖？\"喝令动刑。衙役将贾魏氏按倒在地，打了三十大板，又上夹棍。贾魏氏哭喊道：\"大老爷明鉴，民妇实在冤枉！\"刚弼冷笑：\"本府为官清廉，从不冤枉好人，你不招，便是刁顽！\"",
+                "interaction": {
+                    "trigger_text": "本府为官清廉，从不冤枉好人",
+                    "question_text": "为何\"清官\"二字，竟成了逼人认罪的最大底气？",
+                    "insight_text": "正因自恃清廉，故认定自己不会错；不会错，则凡反对者必是刁民，此乃清官杀人之逻辑。"
+                },
+                "location": "齐河县"
+            },
+            {
+                "id": 20,
+                "title_text": "第二十回 浪子金银伐性斧 道人冰雪返真魂",
+                "intro_text": "老残行至蓬莱阁，遇一异人，授以长生之术。老残笑而不受，但请入梦。梦中见一生荣辱，皆如泡影；所见之人，或死或散。",
+                "main_text": "老残梦中见自己仍是那个摇串铃的郎中，走过一村又一村，见过一人又一人，然皆不相识。忽闻背后有人唤其名，回头却空无一人。但觉冰雪扑面，寒气透骨，猛然惊醒。但见朝阳出海，金光万道，身上却积了厚厚一层霜雪。",
+                "interaction": {
+                    "trigger_text": "回头却空无一人",
+                    "question_text": "走遍天下，救过无数人，最终身后空无一人，这游历值得吗？",
+                    "insight_text": "正因空无一人，故那声呼唤必是己心；游历不是为遇见谁，是为最终听见自己的声音。"
+                },
+                "location": "蓬莱阁"
+            }
+        ];
+
+        const LOCATIONS = ["济南府", "曹州府", "东昌府", "泰山", "齐河县", "淮安府", "蓬莱阁"];
+
+        // ===== 状态管理 =====
+        let currentChapter = 0;
+        let isPlaying = false;
+        let collectedAnnotations = new Set();
+
+        // ===== 初始化 =====
+        document.addEventListener('DOMContentLoaded', async () => {
+            try {
+                await initApp();
+            } catch (error) {
+                console.error('初始化失败:', error);
+                showError();
+            }
+        });
+
+        async function initApp() {
+            // 模拟加载延迟，增强体验
+            await new Promise(resolve => setTimeout(resolve, 800));
+            
+            renderNavigation();
+            renderChapter(0);
+            
+            // 隐藏加载动画
+            const loading = document.getElementById('loading');
+            loading.style.opacity = '0';
+            setTimeout(() => loading.style.display = 'none', 500);
+        }
+
+        // ===== 渲染导航 =====
+        function renderNavigation() {
+            const nav = document.getElementById('locationList');
+            nav.innerHTML = LOCATIONS.map(loc => {
+                const hasChapter = BOOK_DATA.some(c => c.location === loc);
+                return `<div class="location-item ${hasChapter ? '' : 'disabled'}" data-location="${loc}" onclick="jumpToLocation('${loc}')">${loc}</div>`;
+            }).join('');
+        }
+
+        // ===== 渲染章节 =====
+        function renderChapter(index) {
+            if (index < 0 || index >= BOOK_DATA.length) return;
+            
+            currentChapter = index;
+            const data = BOOK_DATA[index];
+            const container = document.getElementById('chapterContent');
+            
+            // 处理正文高亮
+            const processedText = processMainText(data.main_text, data.interaction.trigger_text);
+            
+            container.innerHTML = `
+                <header class="chapter-header">
+                    <div class="chapter-number">第${toChineseNumber(data.id)}回</div>
+                    <h1 class="chapter-title">${data.title_text}</h1>
+                </header>
+                
+                <div class="intro-box">
+                    <div class="intro-label">导读</div>
+                    <div class="intro-text">${data.intro_text}</div>
+                </div>
+                
+                <div class="main-text">${processedText}</div>
+                
+                <div class="chapter-end">— 本回完 —</div>
+            `;
+            
+            // 更新导航高亮
+            updateNavHighlight(data.location);
+            
+            // 重置朱批区
+            resetAnnotation();
+            
+            // 重置音频
+            resetAudio();
+        }
+
+        // ===== 文本处理：高亮匹配引擎 =====
+        function processMainText(text, trigger) {
+            if (!trigger || !text.includes(trigger)) {
+                return `<p>${text}</p>`;
+            }
+            
+            // 精确匹配，保留上下文
+            const parts = text.split(trigger);
+            if (parts.length === 2) {
+                return `<p>${parts[0]}<span class="highlight-trigger" onclick="showAnnotation(${currentChapter})">${trigger}</span>${parts[1]}</p>`;
+            }
+            return `<p>${text}</p>`;
+        }
+
+        // ===== 朱批互动 =====
+        function showAnnotation(chapterIndex) {
+            const data = BOOK_DATA[chapterIndex];
+            const container = document.getElementById('annotationContainer');
+            
+            container.innerHTML = `
+                <div class="annotation-box active">
+                    <div class="question-section">
+                        <div class="section-label">问</div>
+                        <div class="question-text">${data.interaction.question_text}</div>
+                    </div>
+                    <div class="insight-section">
+                        <div class="section-label" style="color: var(--cinnabar);">批</div>
+                        <div class="insight-text">${data.interaction.insight_text}</div>
+                    </div>
+                    <div class="collected-badge ${collectedAnnotations.has(chapterIndex) ? 'show' : ''}" id="collectedBadge">
+                        已点亮
+                    </div>
+                </div>
+            `;
+            
+            // 标记为已收集
+            collectedAnnotations.add(chapterIndex);
+            setTimeout(() => {
+                const badge = document.getElementById('collectedBadge');
+                if (badge) badge.classList.add('show');
+            }, 500);
+            
+            // 播放音效
+            playInteractionSound();
+            
+            // 移动端打开侧边栏
+            if (window.innerWidth <= 768) {
+                openSidebar();
+            }
+        }
+
+        function resetAnnotation() {
+            const container = document.getElementById('annotationContainer');
+            container.innerHTML = `
+                <div class="hint-text">
+                    点击正文下划线处<br>查看批注
+                </div>
+            `;
+        }
+
+        // ===== 音频控制 =====
+        function toggleAudio() {
+            const audio = document.getElementById('bgm');
+            const control = document.getElementById('audioControl');
+            
+            if (isPlaying) {
+                audio.pause();
+                control.classList.remove('playing');
+            } else {
+                audio.play().catch(e => console.log('音频播放失败:', e));
+                control.classList.add('playing');
+            }
+            isPlaying = !isPlaying;
+        }
+
+        function resetAudio() {
+            const audio = document.getElementById('bgm');
+            const control = document.getElementById('audioControl');
+            audio.pause();
+            audio.currentTime = 0;
+            control.classList.remove('playing');
+            isPlaying = false;
+        }
+
+        function playInteractionSound() {
+            // 创建临时音频上下文播放提示音
+            try {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                if (!AudioContext) return;
+                
+                const ctx = new AudioContext();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                
+                osc.frequency.value = 800;
+                gain.gain.setValueAtTime(0.1, ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.3);
+                
+                osc.start(ctx.currentTime);
+                osc.stop(ctx.currentTime + 0.3);
+            } catch (e) {
+                // 静默失败，不干扰用户体验
+            }
+        }
+
+        // ===== 导航控制 =====
+        function updateNavHighlight(location) {
+            document.querySelectorAll('.location-item').forEach(item => {
+                item.classList.remove('active');
+                if (item.dataset.location === location) {
+                    item.classList.add('active');
+                }
+            });
+        }
+
+        function jumpToLocation(loc) {
+            const index = BOOK_DATA.findIndex(c => c.location === loc);
+            if (index !== -1) {
+                renderChapter(index);
+                closeMobilePanels();
+            }
+        }
+
+        // ===== 移动端控制 =====
+        function toggleMobileMenu() {
+            const nav = document.getElementById('navPanel');
+            const overlay = document.querySelector('.mobile-overlay');
+            nav.classList.toggle('open');
+            overlay.classList.toggle('show');
+        }
+
+        function openSidebar() {
+            const sidebar = document.getElementById('sidebarPanel');
+            const overlay = document.querySelector('.mobile-overlay');
+            sidebar.classList.add('open');
+            overlay.classList.add('show');
+        }
+
+        function closeMobilePanels() {
+            document.getElementById('navPanel').classList.remove('open');
+            document.getElementById('sidebarPanel').classList.remove('open');
+            document.querySelector('.mobile-overlay').classList.remove('show');
+        }
+
+        // ===== 工具函数 =====
+        function toChineseNumber(num) {
+            const chars = ['零', '一', '二', '三', '四', '五', '六', '七', '八', '九', '十', '十一', '十二', '十三', '十四', '十五', '十六', '十七', '十八', '十九', '二十'];
+            return chars[num] || num;
+        }
+
+        function showError() {
+            document.getElementById('loading').style.display = 'none';
+            document.getElementById('error-message').style.display = 'block';
+        }
+
+        // ===== 键盘快捷键 =====
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowLeft' && currentChapter > 0) {
+                renderChapter(currentChapter - 1);
+            } else if (e.key === 'ArrowRight' && currentChapter < BOOK_DATA.length - 1) {
+                renderChapter(currentChapter + 1);
+            } else if (e.key === ' ') {
+                e.preventDefault();
+                toggleAudio();
+            }
+        });
+
+        // ===== 触摸滑动支持 =====
+        let touchStartX = 0;
+        let touchEndX = 0;
+
+        document.addEventListener('touchstart', (e) => {
+            touchStartX = e.changedTouches[0].screenX;
+        });
+
+        document.addEventListener('touchend', (e) => {
+            touchEndX = e.changedTouches[0].screenX;
+            handleSwipe();
+        });
+
+        function handleSwipe() {
+            const threshold = 50;
+            const diff = touchStartX - touchEndX;
+            
+            if (Math.abs(diff) > threshold) {
+                if (diff > 0 && currentChapter < BOOK_DATA.length - 1) {
+                    // 左滑下一章
+                    renderChapter(currentChapter + 1);
+                } else if (diff < 0 && currentChapter > 0) {
+                    // 右滑上一章
+                    renderChapter(currentChapter - 1);
+                }
+            }
+        }
+    </script>
+</body>
+</html>
+

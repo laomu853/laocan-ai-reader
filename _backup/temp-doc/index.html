@@ -1,0 +1,1483 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>老残游记 - 智能导读系统 v4.1</title>
+    <meta name="description" content="《老残游记》智能导读系统 - 晚清四大谴责小说之一，双男声音色，智能对话">
+    
+    <!-- Open Graph -->
+    <meta property="og:title" content="老残游记 - 智能导读系统">
+    <meta property="og:description" content="沉浸式阅读晚清经典，双男声音色，AI老残伴你对话">
+    <meta property="og:type" content="website">
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;600;700&display=swap');
+        
+        :root{
+            --bg-xuan:#f5f2e8;
+            --text-jiao:#2b2b2b;
+            --red-zhu:#c53d3d;
+            --brown-zhe:#a0522d;
+            --voice-narrator:#2c5282;
+            --voice-chat:#744210;
+        }
+        
+        *{font-family:'Noto Serif SC','SimSun',serif;box-sizing:border-box}
+        body{background:var(--bg-xuan);color:var(--text-jiao);margin:0;overflow:hidden}
+        
+        /* 封面 */
+        #cover-page{
+            position:fixed;top:0;left:0;width:100%;height:100%;
+            background:linear-gradient(135deg,#f5f2e8 0%,#e8e0d0 100%);
+            z-index:9999;display:flex;flex-direction:column;
+            justify-content:center;align-items:center;
+            transition:opacity .8s,transform .8s
+        }
+        #cover-page.hidden{opacity:0;pointer-events:none;transform:scale(1.1)}
+        
+        .vertical-title{
+            writing-mode:vertical-rl;text-orientation:upright;
+            font-size:4rem;font-weight:700;letter-spacing:.5em;
+            color:var(--text-jiao);animation:fadeInUp 1s ease-out
+        }
+        @keyframes fadeInUp{from{opacity:0;transform:translateY(30px)}to{opacity:1;transform:translateY(0)}}
+        
+        .seal{
+            width:80px;height:80px;background:var(--red-zhu);color:white;
+            display:flex;align-items:center;justify-content:center;
+            font-size:.9rem;font-weight:bold;border-radius:4px;
+            transform:rotate(-5deg);margin-top:2rem;
+            box-shadow:0 4px 12px rgba(197,61,61,.3)
+        }
+        
+        .open-btn{
+            margin-top:3rem;padding:1rem 3rem;background:transparent;
+            border:2px solid var(--brown-zhe);color:var(--brown-zhe);
+            font-size:1.1rem;cursor:pointer;transition:all .3s;border-radius:4px
+        }
+        .open-btn:hover{
+            background:var(--brown-zhe);color:var(--bg-xuan);
+            transform:translateY(-2px);box-shadow:0 4px 12px rgba(160,82,45,.3)
+        }
+        
+        /* 主布局 */
+        .app-container{
+            display:grid;grid-template-columns:300px 1fr 350px;
+            height:100vh;opacity:0;transition:opacity .5s
+        }
+        .app-container.visible{opacity:1}
+        
+        /* 侧边栏 */
+        .sidebar-left{
+            background:rgba(245,242,232,.95);
+            border-right:1px solid rgba(160,82,45,.2);
+            overflow-y:auto;padding:1rem;display:flex;flex-direction:column
+        }
+        .sidebar-right{
+            background:rgba(245,242,232,.95);
+            border-left:1px solid rgba(160,82,45,.2);
+            display:flex;flex-direction:column
+        }
+        
+        /* 标签 */
+        .tab-nav{display:flex;margin-bottom:1rem;border-bottom:1px solid rgba(160,82,45,.2)}
+        .tab-btn{
+            padding:.5rem 1rem;background:transparent;border:none;
+            color:var(--brown-zhe);cursor:pointer;font-size:.9rem;
+            border-bottom:2px solid transparent;transition:all .3s;flex:1;text-align:center
+        }
+        .tab-btn.active{color:var(--red-zhu);border-bottom-color:var(--red-zhu)}
+        .tab-content{flex:1;overflow-y:auto}
+        
+        /* 章节列表 */
+        .chapter-item{
+            padding:.8rem;margin:.5rem 0;background:rgba(160,82,45,.05);
+            border-left:3px solid transparent;cursor:pointer;
+            transition:all .3s;border-radius:0 4px 4px 0
+        }
+        .chapter-item:hover,.chapter-item.active{
+            background:rgba(197,61,61,.1);border-left-color:var(--red-zhu)
+        }
+        
+        /* 地图 */
+        .map-container{position:relative;height:500px;background:rgba(160,82,45,.05);border-radius:8px;margin-bottom:1rem}
+        .map-node{
+            position:absolute;width:44px;height:44px;background:var(--brown-zhe);
+            border-radius:50%;display:flex;align-items:center;justify-content:center;
+            color:white;font-size:.75rem;cursor:pointer;transition:all .3s;
+            box-shadow:0 2px 8px rgba(0,0,0,.2);font-weight:600
+        }
+        .map-node:hover{transform:scale(1.15);background:var(--red-zhu)}
+        .map-node.active{background:var(--red-zhu);box-shadow:0 0 0 4px rgba(197,61,61,.3)}
+        
+        /* 阅读区 */
+        .reader-main{background:var(--bg-xuan);overflow-y:auto;padding:3rem 4rem;position:relative}
+        .reader-content{max-width:700px;margin:0 auto;line-height:2;font-size:1.1rem}
+        .chapter-title{font-size:2rem;text-align:center;margin-bottom:.5rem;font-weight:700}
+        .chapter-subtitle{text-align:center;color:var(--brown-zhe);margin-bottom:2rem;font-size:1.1rem}
+        
+        .guide-box{
+            background:rgba(160,82,45,.08);border:1px solid rgba(160,82,45,.2);
+            padding:1.5rem;margin-bottom:2rem;border-radius:8px;position:relative
+        }
+        .guide-box::before{
+            content:"章回导引";position:absolute;top:-.8rem;left:1rem;
+            background:var(--bg-xuan);padding:0 .5rem;color:var(--brown-zhe);
+            font-size:.9rem;font-weight:600
+        }
+        
+        /* 触发词 */
+        .trigger-word{
+            color:var(--red-zhu);border-bottom:1px dashed var(--red-zhu);
+            cursor:pointer;position:relative;font-weight:600
+        }
+        .trigger-popup{
+            position:absolute;bottom:100%;left:50%;transform:translateX(-50%);
+            background:white;padding:1rem;border-radius:8px;
+            box-shadow:0 4px 20px rgba(0,0,0,.15);width:320px;z-index:100;
+            display:none;border:1px solid rgba(160,82,45,.2);
+            font-size:.9rem;line-height:1.6;margin-bottom:8px
+        }
+        .trigger-popup::after{
+            content:'';position:absolute;top:100%;left:50%;
+            transform:translateX(-50%);border:8px solid transparent;border-top-color:white
+        }
+        .trigger-word:hover .trigger-popup{display:block;animation:popupIn .2s ease-out}
+        @keyframes popupIn{from{opacity:0;transform:translateX(-50%) translateY(10px)}to{opacity:1;transform:translateX(-50%) translateY(0)}}
+        
+        /* 段落高亮（朗读用） */
+        .paragraph{margin-bottom:1.5rem;transition:all .3s;padding:.5rem;border-radius:4px;border-left:3px solid transparent}
+        .paragraph.active{
+            background-color:rgba(197,61,61,.08);
+            border-left-color:var(--red-zhu);
+            padding-left:.5rem
+        }
+        
+        /* 聊天区 */
+        .chat-header{padding:1rem;background:rgba(160,82,45,.1);border-bottom:1px solid rgba(160,82,45,.2)}
+        .laocan-avatar{
+            width:50px;height:50px;border-radius:50%;background:var(--brown-zhe);
+            display:flex;align-items:center;justify-content:center;
+            color:white;font-size:1.5rem;font-weight:700
+        }
+        .chat-messages{flex:1;overflow-y:auto;padding:1rem}
+        
+        .message{margin-bottom:1rem;max-width:85%;animation:messageIn .3s ease-out}
+        @keyframes messageIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+        .message.user{margin-left:auto;text-align:right}
+        
+        .message-bubble{
+            padding:.8rem 1rem;border-radius:12px;display:inline-block;
+            word-wrap:break-word;max-width:100%
+        }
+        .message.laocan .message-bubble{
+            background:white;border:1px solid rgba(160,82,45,.2);color:var(--text-jiao)
+        }
+        .message.user .message-bubble{background:var(--brown-zhe);color:white}
+        
+        /* 音色标识 */
+        .voice-indicator{
+            font-size:.65rem;padding:.15rem .4rem;border-radius:10px;
+            margin-left:.5rem;font-weight:600
+        }
+        .voice-indicator.narrator{background:var(--voice-narrator);color:white}
+        .voice-indicator.chat{background:var(--voice-chat);color:white}
+        
+        .chat-input-area{
+            padding:1rem;border-top:1px solid rgba(160,82,45,.2);
+            background:rgba(245,242,232,.98)
+        }
+        
+        /* 语音按钮 */
+        .voice-btn{
+            width:40px;height:40px;border-radius:50%;border:1px solid var(--brown-zhe);
+            background:transparent;cursor:pointer;display:flex;
+            align-items:center;justify-content:center;transition:all .3s;font-size:1.2rem
+        }
+        .voice-btn:hover{background:var(--brown-zhe);color:white}
+        .voice-btn.recording{background:var(--red-zhu);color:white;animation:pulse 1.5s infinite}
+        @keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.1)}}
+        
+        /* 音频控制 */
+        .audio-controls{
+            position:fixed;bottom:2rem;right:2rem;background:white;
+            padding:.8rem 1.2rem;border-radius:50px;
+            box-shadow:0 4px 20px rgba(0,0,0,.15);display:flex;
+            gap:.8rem;align-items:center;z-index:100;
+            border:1px solid rgba(160,82,45,.1)
+        }
+        .control-btn{
+            width:40px;height:40px;border-radius:50%;border:none;
+            background:var(--brown-zhe);color:white;cursor:pointer;
+            display:flex;align-items:center;justify-content:center;
+            transition:all .3s;font-size:1.1rem
+        }
+        .control-btn:hover{background:var(--red-zhu);transform:scale(1.1)}
+        .control-btn.active{background:var(--voice-narrator)}
+        
+        /* 语音设置面板 */
+        .voice-settings{
+            position:absolute;bottom:70px;right:0;background:white;
+            padding:1.2rem;border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.15);
+            min-width:240px;z-index:200;display:none
+        }
+        .voice-settings.show{display:block;animation:slideUp .3s ease-out}
+        @keyframes slideUp{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+        
+        .setting-row{margin-bottom:1rem}
+        .setting-row:last-child{margin-bottom:0}
+        .setting-label{
+            font-size:.85rem;color:var(--brown-zhe);display:block;
+            margin-bottom:.4rem;font-weight:600;display:flex;justify-content:space-between
+        }
+        
+        .range-slider{
+            width:100%;height:6px;border-radius:3px;background:rgba(160,82,45,.2);
+            outline:none;-webkit-appearance:none
+        }
+        .range-slider::-webkit-slider-thumb{
+            -webkit-appearance:none;width:16px;height:16px;border-radius:50%;
+            background:var(--brown-zhe);cursor:pointer;transition:all .2s
+        }
+        .range-slider::-webkit-slider-thumb:hover{transform:scale(1.2);background:var(--red-zhu)}
+        
+        .voice-preview-btn{
+            padding:.3rem .8rem;background:var(--voice-narrator);color:white;
+            border:none;border-radius:4px;font-size:.75rem;cursor:pointer;margin-left:.5rem
+        }
+        .voice-preview-btn.chat{background:var(--voice-chat)}
+        
+        /* 事件卡片 */
+        .event-card{
+            background:white;padding:1rem;margin:.5rem 0;border-radius:8px;
+            border-left:4px solid var(--red-zhu);box-shadow:0 2px 8px rgba(0,0,0,.06);
+            cursor:pointer;transition:all .3s
+        }
+        .event-card:hover{transform:translateX(5px);box-shadow:0 4px 12px rgba(0,0,0,.1)}
+        .event-title{font-weight:600;color:var(--red-zhu);margin-bottom:.3rem;font-size:.95rem}
+        
+        /* 快速问题 */
+        .quick-questions{display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.5rem}
+        .quick-q-btn{
+            font-size:.75rem;padding:.3rem .6rem;background:rgba(160,82,45,.1);
+            border:none;border-radius:12px;cursor:pointer;color:var(--brown-zhe);transition:all .2s
+        }
+        .quick-q-btn:hover{background:var(--brown-zhe);color:white}
+        
+        /* 上下文提示 */
+        .context-hint{
+            font-size:.75rem;color:var(--brown-zhe);opacity:.7;
+            margin-top:.3rem;font-style:italic
+        }
+        
+        /* 移动端 */
+        .mobile-menu-btn,.mobile-chat-btn{
+            display:none;position:fixed;top:1rem;width:40px;height:40px;
+            color:white;border:none;border-radius:8px;cursor:pointer;
+            z-index:100;align-items:center;justify-content:center;
+            font-size:1.2rem;box-shadow:0 2px 8px rgba(0,0,0,.2)
+        }
+        .mobile-menu-btn{left:1rem;background:var(--brown-zhe)}
+        .mobile-chat-btn{right:1rem;background:var(--red-zhu)}
+        
+        @media(max-width:968px){
+            .app-container{grid-template-columns:1fr}
+            .sidebar-left,.sidebar-right{
+                position:fixed;width:85%;max-width:320px;height:100%;
+                z-index:50;transform:translateX(-100%);transition:transform .3s ease
+            }
+            .sidebar-right{right:0;left:auto;transform:translateX(100%)}
+            .sidebar-left.open{transform:translateX(0)}
+            .sidebar-right.open{transform:translateX(0)}
+            .mobile-menu-btn,.mobile-chat-btn{display:flex}
+            .reader-main{padding:1.5rem;padding-top:4rem}
+            .vertical-title{font-size:2.5rem}
+            .audio-controls{
+                bottom:1rem;right:1rem;left:1rem;justify-content:center;flex-wrap:wrap
+            }
+        }
+        
+        /* 滚动条 */
+        ::-webkit-scrollbar{width:6px;height:6px}
+        ::-webkit-scrollbar-track{background:transparent}
+        ::-webkit-scrollbar-thumb{background:rgba(160,82,45,.3);border-radius:3px}
+        ::-webkit-scrollbar-thumb:hover{background:rgba(160,82,45,.5)}
+    </style>
+</head>
+<body>
+    <button class="mobile-menu-btn" onclick="toggleSidebar('left')" aria-label="打开目录">☰</button>
+    <button class="mobile-chat-btn" onclick="toggleSidebar('right')" aria-label="打开对话">💬</button>
+    
+    <!-- 封面 -->
+    <div id="cover-page">
+        <div class="vertical-title">老残游记</div>
+        <div style="margin-top:1rem;color:var(--brown-zhe);font-size:1.2rem;letter-spacing:0.3em">智能导读系统 v4.1</div>
+        <div style="margin-top:0.5rem;font-size:0.9rem;color:var(--brown-zhe);opacity:0.8">双男声音色 · 所答即所问</div>
+        <div class="seal">刘鹗<br>著</div>
+        <button class="open-btn" onclick="openBook()">开启旅程</button>
+    </div>
+    
+    <!-- 主应用 -->
+    <div class="app-container" id="app">
+        <!-- 左侧边栏 -->
+        <aside class="sidebar-left" id="sidebar-left">
+            <div class="tab-nav">
+                <button class="tab-btn active" onclick="switchTab('chapters')">目录</button>
+                <button class="tab-btn" onclick="switchTab('map')">地图</button>
+                <button class="tab-btn" onclick="switchTab('events')">事件</button>
+            </div>
+            
+            <div id="tab-chapters" class="tab-content">
+                <div style="font-size:0.8rem;color:var(--brown-zhe);margin-bottom:1rem;padding:0 0.5rem">点击章回开始阅读</div>
+                <div id="chapter-list"><div style="padding:2rem;text-align:center;color:var(--brown-zhe)">加载中...</div></div>
+            </div>
+            
+            <div id="tab-map" class="tab-content" style="display:none">
+                <div class="map-container">
+                    <svg width="100%" height="100%" style="position:absolute;top:0;left:0">
+                        <path d="M150 80 Q200 150 150 250 T150 400" stroke="#a0522d" stroke-width="2" fill="none" stroke-dasharray="5,5" opacity="0.6"/>
+                    </svg>
+                    <div class="map-node active" style="top:60px;left:130px" data-chapter="1" onclick="selectMapNode(this)">济南</div>
+                    <div class="map-node" style="top:140px;left:180px" data-chapter="3" onclick="selectMapNode(this)">路途</div>
+                    <div class="map-node" style="top:200px;left:120px" data-chapter="5" onclick="selectMapNode(this)">曹州</div>
+                    <div class="map-node" style="top:260px;left:160px" data-chapter="8" onclick="selectMapNode(this)">泰安</div>
+                    <div class="map-node" style="top:320px;left:100px" data-chapter="9" onclick="selectMapNode(this)">曲阜</div>
+                    <div class="map-node" style="top:380px;left:140px" data-chapter="11" onclick="selectMapNode(this)">济宁</div>
+                    <div class="map-node" style="top:420px;left:200px" data-chapter="14" onclick="selectMapNode(this)">黄河</div>
+                    <div class="map-node" style="top:460px;left:120px" data-chapter="15" onclick="selectMapNode(this)">北直隶</div>
+                </div>
+            </div>
+            
+            <div id="tab-events" class="tab-content" style="display:none">
+                <div id="event-list"><div style="padding:2rem;text-align:center;color:var(--brown-zhe)">加载中...</div></div>
+            </div>
+        </aside>
+        
+        <!-- 阅读区 -->
+        <main class="reader-main" id="reader">
+            <div class="reader-content" id="reader-content">
+                <div style="text-align:center;color:var(--brown-zhe);padding:4rem">
+                    <div style="font-size:4rem;margin-bottom:1rem">📖</div>
+                    <div style="font-size:1.2rem;margin-bottom:0.5rem">请选择左侧章回开始阅读</div>
+                    <div style="font-size:0.9rem;opacity:0.7">双男声音色 · 智能对话 · 二十回完整版</div>
+                </div>
+            </div>
+        </main>
+        
+        <!-- 右侧聊天 -->
+        <aside class="sidebar-right" id="sidebar-right">
+            <div class="chat-header">
+                <div style="display:flex;align-items:center;gap:1rem">
+                    <div class="laocan-avatar">老</div>
+                    <div>
+                        <div style="font-weight:600">与老残对话</div>
+                        <div style="font-size:0.8rem;color:var(--brown-zhe)">亲切男声 · 所答即所问</div>
+                    </div>
+                </div>
+            </div>
+            <div class="chat-messages" id="chat-messages">
+                <div class="message laocan" data-voice="chat">
+                    <div class="message-bubble">
+                        您好！我是老残，本名铁英，江湖游医。
+                        <span class="voice-indicator chat">亲切</span>
+                    </div>
+                    <div style="font-size:0.7rem;color:var(--brown-zhe);margin-top:0.3rem" id="init-time"></div>
+                </div>
+            </div>
+            <div class="chat-input-area">
+                <div style="display:flex;gap:0.5rem;align-items:center;margin-bottom:0.5rem">
+                    <button class="voice-btn" id="voice-btn" onclick="toggleVoiceInput()" title="语音输入">🎤</button>
+                    <input type="text" id="chat-input" placeholder="请输入您的问题..." style="flex:1;padding:0.8rem;border:1px solid rgba(160,82,45,0.3);border-radius:20px;background:white;outline:none;font-size:0.95rem" onkeypress="if(event.key==='Enter')sendMessage()">
+                    <button onclick="sendMessage()" style="padding:0.8rem 1.5rem;background:var(--brown-zhe);color:white;border:none;border-radius:20px;cursor:pointer;font-size:0.9rem">发送</button>
+                </div>
+                <div id="voice-hint" style="font-size:0.7rem;color:var(--red-zhu);margin-bottom:0.5rem;display:none">⚠️ 语音功能需要HTTPS和Chrome/Edge浏览器</div>
+                <div class="quick-questions">
+                    <span style="font-size:0.75rem;color:var(--brown-zhe);padding:0.3rem 0;">常问：</span>
+                    <button class="quick-q-btn" onclick="quickAsk('《老残游记》主要讲了什么？')">主要内容</button>
+                    <button class="quick-q-btn" onclick="quickAsk('老残是个什么样的人？')">人物特点</button>
+                    <button class="quick-q-btn" onclick="quickAsk('小说中的清官为什么可怕？')">清官问题</button>
+                    <button class="quick-q-btn" onclick="quickAsk('白妞是谁？')">白妞</button>
+                    <button class="quick-q-btn" onclick="quickAsk('今天天气怎么样？')">闲聊测试</button>
+                </div>
+            </div>
+        </aside>
+    </div>
+    
+    <!-- 音频控制 -->
+    <div class="audio-controls" id="audio-controls" style="display:none">
+        <button class="control-btn" onclick="togglePlay()" id="play-btn" title="播放/暂停">▶</button>
+        <button class="control-btn" onclick="stopAudio()" title="停止">⏹</button>
+        <button class="control-btn" onclick="prevParagraph()" title="上一段">⏮</button>
+        <button class="control-btn" onclick="nextParagraph()" title="下一段">⏭</button>
+        <button class="control-btn" onclick="toggleVoiceSettings()" id="settings-btn" title="音色设置" style="font-size:0.9rem">⚙</button>
+        <span id="audio-status" style="font-size:0.85rem;color:var(--brown-zhe);min-width:60px">就绪</span>
+        
+        <!-- 语音设置面板 -->
+        <div id="voice-settings" class="voice-settings">
+            <div class="setting-row">
+                <label class="setting-label">
+                    <span>朗读音色：稳重男声</span>
+                    <button class="voice-preview-btn" onclick="previewVoice('narrator')">试听</button>
+                </label>
+                <div style="font-size:0.75rem;color:var(--brown-zhe);opacity:0.8;margin-bottom:0.3rem">适合章节朗读，语速较慢，低沉庄重</div>
+            </div>
+            
+            <div class="setting-row">
+                <label class="setting-label">
+                    <span>对话音色：亲切男声</span>
+                    <button class="voice-preview-btn chat" onclick="previewVoice('chat')">试听</button>
+                </label>
+                <div style="font-size:0.75rem;color:var(--brown-zhe);opacity:0.8;margin-bottom:0.3rem">适合聊天互动，语速自然，温和亲切</div>
+            </div>
+            
+            <div class="setting-row">
+                <label class="setting-label">
+                    <span>语速</span>
+                    <span id="rate-value">0.85</span>
+                </label>
+                <input type="range" min="0.5" max="1.5" step="0.05" value="0.85" class="range-slider" oninput="updateVoiceRate(this.value)">
+            </div>
+            
+            <div class="setting-row">
+                <label class="setting-label">
+                    <span>音调</span>
+                    <span id="pitch-value">0.8</span>
+                </label>
+                <input type="range" min="0.5" max="1.5" step="0.05" value="0.8" class="range-slider" oninput="updateVoicePitch(this.value)">
+            </div>
+            
+            <div class="setting-row">
+                <label class="setting-label">自动滚屏</label>
+                <button onclick="toggleAutoScroll()" id="autoscroll-btn" style="padding:0.4rem 1rem;background:var(--brown-zhe);color:white;border:none;border-radius:4px;font-size:0.8rem;cursor:pointer;width:100%">已开启</button>
+            </div>
+        </div>
+    </div>
+<script>
+// ==================== 嵌入式数据（20章完整版）====================
+const chaptersData = [
+  {
+    id: 1,
+    title: "第一回",
+    subtitle: "土不制水历年成患 风能鼓浪到处可危",
+    location: "济南府",
+    guide: "老残来到济南府，正值黄河泛滥成灾。通过老残的视角，展现晚清山东水患的严重，以及官府治理无方的现状。为全书奠定'揭弊'基调。",
+    keywords: ["黄河","水患","大明湖","庄宫保","贪官污吏"],
+    content: "<p>话说山东济南府，有个姓铁名英的，号老残。这人虽是个江湖医生，却颇有学问，更兼性情豪爽，喜管闲事。这年春天，老残游到济南，只见城中人心惶惶，一问才知是黄河又要决口了。</p><p>老残走到<span class='trigger-word'>大明湖<span class='trigger-popup'><strong>大明湖</strong><br>济南名胜，位于城北部，由众泉汇流而成。老残在此听闻黄河水患，开启全书叙事。</span></span>边，但见湖水浑浊，波浪汹涌。湖边聚集了许多难民，个个面黄肌瘦，衣衫褴褛。老残心中不忍，便向一老者打听缘由。</p><p>那老者叹道：'客官有所不知，咱这黄河三年两决口，百姓苦啊！官府只知加捐加税，说是治水，实则中饱私囊。前年说是修了堤坝，可那堤坝是<span class='trigger-word'>稻草包土<span class='trigger-popup'><strong>稻草包土</strong><br>讽刺官府偷工减料，用稻草包裹泥土冒充石堤，象征晚清吏治腐败。</span></span>，一场大水就冲没了！'</p><p>老残听得怒从心起。他本是关心民瘼之人，便决定留在济南，看看这水患究竟如何治理。当晚，老残住在<span class='trigger-word'>鹊华桥<span class='trigger-popup'><strong>鹊华桥</strong><br>济南古桥，连接大明湖与城区，老残旅居之地。</span></span>边一家客店，听那黄河水声彻夜不绝，如万马奔腾，又如千军呐喊。</p><p>次日，老残到城中闲逛，见街市倒也繁华，只是那富贵人家的朱门之内，传出的却是<span class='trigger-word'>笙歌笑语<span class='trigger-popup'><strong>笙歌笑语</strong><br>对比手法，权贵享乐与灾民苦难形成鲜明对照。</span></span>；而城墙根下，倒毙的饿殍却无人收埋。老残长叹一声，吟诗道：'得失沦肌髓，因之急事功。冤埋城阙暗，血染顶珠红。'</p><p>这诗被一过路人听见，那人拱手道：'先生好诗！只是这顶珠红三字，怕要得罪人啊。'老残笑道：'我老残一介布衣，怕什么得罪人？倒是那些戴着红顶子，喝着百姓血的官儿，该怕天打雷劈才是！'</p><p>那人姓张，名亦轩，是个落第秀才。他见老残谈吐不凡，便邀到家中叙谈。张秀才道：'先生有所不知，咱这山东巡抚庄宫保，是个极爱才的人，只是被手下蒙蔽。那管黄河的贾让，更是个<span class='trigger-word'>贪官污吏<span class='trigger-popup'><strong>贪官污吏</strong><br>全书批判重点，揭露晚清官僚体系的系统性腐败。</span></span>，借治水之名，搜刮民财数百万，却年年决口，年年死人。'</p><p>老残听得彻夜难眠。他想，这黄河水患，看似天灾，实则是人祸。官府不务实际，只知粉饰太平，百姓怎能不遭殃？他决心要写一本书，把这晚清的种种弊政，都记录下来，让后人知道这盛世背后的真相。</p><p>正是：百年世事三更梦，万里江山一局棋。禹域沉沦伤往事，神州缥缈剩哀辞。</p>"
+  },
+  {
+    id: 2,
+    title: "第二回",
+    subtitle: "历山山下古帝遗踪 明湖湖边美人绝调",
+    location: "济南府",
+    guide: "老残在济南游山玩水，听黑妞、白妞说书。通过白妞王小玉的绝妙唱功，展现晚清市井文化，同时以'余音绕梁'的艺术境界，隐喻对美好事物的追求。",
+    keywords: ["白妞","王小玉","黑妞","明湖居","梨花大鼓","余音绕梁"],
+    content: "<p>老残在济南住了几日，一日闲来无事，便去游<span class='trigger-word'>千佛山<span class='trigger-popup'><strong>千佛山</strong><br>济南三大名胜之一，古称历山，相传舜帝曾耕于此。</span></span>。那山虽不甚高，却古木参天，梵宇琳宫，错落有致。老残拾级而上，见那石壁上凿着许多佛像，大的数丈，小的数寸，历经千年风雨，有的已残缺不全。</p><p>到了山顶，俯瞰济南全城，只见<span class='trigger-word'>明湖如镜<span class='trigger-popup'><strong>明湖如镜</strong><br>大明湖景色，与后文黄河泛滥形成对照。</span></span>，黄河如带，炊烟袅袅，万家灯火。老残心想，这景致虽好，可那黄河一决口，这满城百姓就要遭殃。想到此处，游兴顿减，便下山回城。</p><p>回到客店，店小二道：'铁先生，今晚明湖居有说书的，听说那白妞儿唱得极好，您老可要去听听？'老残本爱听曲，便问：'这白妞儿是何人？'小二道：'是咱济南府的头牌歌女，据说那嗓子是<span class='trigger-word'>天上传下来的<span class='trigger-popup'><strong>天上传下来的</strong><br>夸张修辞，形容白妞唱功超凡脱俗。</span></span>，听一回要一两银子呢！'</p><p>老残笑道：'既如此，我便去见识见识。'当晚，老残来到明湖居，只见座无虚席，连过道都站满了人。等了半晌，台上走出一个十八九岁的姑娘，却是<span class='trigger-word'>黑妞<span class='trigger-popup'><strong>黑妞</strong><br>白妞之妹，唱功已属上乘，作为铺垫反衬白妞技艺。</span></span>，唱了一段《黑驴段》，声音清脆，字正腔圆，博得满堂喝彩。</p><p>老残正听得入神，忽听旁边有人道：'这黑妞儿虽好，比起她姐姐白妞儿，还差得远呢。'话音未落，只见台上帘子一掀，走出一个二十四五岁的妇人，身着藕荷色衫子，瓜子脸，柳叶眉，虽不十分艳丽，却别有一种风韵。这便是<span class='trigger-word'>白妞王小玉<span class='trigger-popup'><strong>白妞王小玉</strong><br>全书最经典人物之一，象征民间艺术的巅峰，与官场腐败形成对照。</span></span>。</p><p>白妞向台下福了一福，便启朱唇，发皓齿，唱了一段《梨花大鼓》。初唱时，声音并不高，却字字清脆，声声婉转，如黄莺出谷，乳燕归巢。唱到高处，忽然拔了一个尖儿，像一线钢丝抛入天际，愈唱愈高，愈高愈细，那声音竟能<span class='trigger-word'>绕梁三日<span class='trigger-popup'><strong>绕梁三日</strong><br>形容歌声美妙，余音不绝，后成为成语。</span></span>，不绝于耳。</p><p>老残听得呆了。他从未听过如此妙音，只觉得那声音时而如高山流水，时而如幽谷泉鸣，时而如群莺乱啼，时而如孤雁哀鸣。唱到动情处，满座宾客无不掩面而泣；唱到激昂处，又使人热血沸腾，恨不得立刻上马杀敌。</p><p>一曲终了，满堂寂静，半晌才爆发出雷鸣般的掌声。老残这才回过神来，叹道：'此曲只应天上有，人间能得几回闻！我今日才算知道，什么叫余音绕梁，三日不绝了。'</p><p>散场后，老残回到客店，那白妞的歌声仍在耳边萦绕。他想，这民间竟有如此绝技，可那官府却不加爱惜，只知横征暴敛。这白妞虽是个歌女，却比那些贪官污吏高贵得多。想到此处，便提笔写下二十八字：'歌声缥缈入云端，能使聋人侧耳听。一曲梨花千行泪，明湖居外月三更。'</p><p>次日，老残又去拜访张秀才，谈及昨夜听曲之事。张秀才道：'先生有所不知，这白妞儿原是好人家的女儿，因父亲被官府冤杀，才流落风尘。她唱的那《梨花大鼓》，讲的都是忠臣义士的故事，所以能感人至深。'</p><p>老残听了，更添几分敬意。他想，这天下有才之人，往往命运多舛；而那些无才无德的，却高官厚禄。这世道，真个是黑白颠倒，是非不分了。</p>"
+  },
+  {
+    id: 3,
+    title: "第三回",
+    subtitle: "金线东来寻黑虎 布帆西去访苍鹰",
+    location: "路途",
+    guide: "老残离开济南，前往曹州。途中游览黑虎泉，结识拳师沙氏兄弟，展现晚清民间武术文化，同时通过沙氏兄弟的遭遇，反映江湖人士的生存状态。",
+    keywords: ["黑虎泉","沙金龙","沙金虎","玉贤","清官","酷吏"],
+    content: "<p>老残在济南盘桓数日，因闻曹州府牡丹盛开，便想前去一游。这日清晨，出了济南西门，先到<span class='trigger-word'>黑虎泉<span class='trigger-popup'><strong>黑虎泉</strong><br>济南七十二名泉之一，位于城南，泉水激湍，声如虎啸。</span></span>边看了看。只见那泉水从三个石雕虎头中喷涌而出，声如虎啸，浪花飞溅，颇为壮观。</p><p>老残沿官道西行，日暮时分，来到一家客栈投宿。这客栈名曰'安寓'，倒也干净。老残刚要进门，忽见院内有两个大汉正在<span class='trigger-word'>练武<span class='trigger-popup'><strong>练武</strong><br>展现晚清民间武术文化，与后文官场文治形成对比。</span></span>，一个使枪，一个使刀，舞得虎虎生风。</p><p>老残本好武艺，便站在一旁观看。那使枪的大汉约莫四十来岁，身高八尺，膀大腰圆，一杆长枪使得如蛟龙出海，变幻莫测。使刀的年轻些，身手矫健，刀法凌厉。两人斗了三十余回合，不分胜负。</p><p>老残忍不住喝彩道：'好枪法！好刀法！'那两人收了兵器，上前施礼。使枪的道：'客人也会武艺？'老残笑道：'略知一二，不敢与二位相比。敢问二位尊姓大名？'</p><p>那大汉道：'在下姓沙名金龙，这是舍弟沙金虎，乃曹州府人氏。因得罪了当地恶霸，被迫离乡，如今以保镖为业。'老残道：'原来是沙氏双雄，失敬失敬！我姓铁名英，江湖人称老残，是个走方郎中。'</p><p>三人一见如故，便同桌饮酒。沙金龙叹道：'铁先生，您老走南闯北，可见过如此黑暗的世道？咱曹州府有个<span class='trigger-word'>玉大人<span class='trigger-popup'><strong>玉大人</strong><br>曹州知府玉贤，清官典型，实则酷吏，全书重要批判对象。</span></span>，是个出了名的清官，可那手段比贪官还狠。百姓稍有不是，便严刑拷打，去年竟活活打死了一百多人！'</p><p>老残惊道：'有这等事？这玉大人既是清官，为何如此残暴？'沙金虎冷笑道：'什么清官！不过是借清名以行酷政罢了。他常说治乱世用重典，把百姓当贼防。咱兄弟就是因打抱不平，得罪了他的爪牙，才流落江湖的。'</p><p>老残听得唏嘘不已。他想，这清官二字，原是好名声，可被这些人一用，竟成了百姓的催命符。当下三人饮酒畅谈，直饮到三更方散。次日，沙氏兄弟因要去河南保镖，便与老残依依而别。</p><p>老残独自上路，心想这江湖之中，竟有如此豪杰，可惜不得其用；而那庙堂之上，坐着的却是些玉大人之类的酷吏。这大清的江山，怕是要败在这些清官手里了。</p>"
+  },
+  {
+    id: 4,
+    title: "第四回",
+    subtitle: "宫保求贤爱才若渴 太尊治盗疾恶如仇",
+    location: "曹州府",
+    guide: "老残抵达曹州，通过庄宫保求贤与玉贤治盗的对比，展现'清官'酷政的具体运作。玉贤以严刑峻法为能事，一年站笼站死两千人，揭示'清官'之害甚于贪官。",
+    keywords: ["玉贤","站笼","酷政","清官","庄宫保","治乱世用重典"],
+    content: "<p>老残到了曹州府，先去拜访知府玉贤。那玉贤年约五十，面容清瘦，三绺长须，倒有几分儒雅之气，不似传说中的酷吏。然而一开口，便露出本性：'先生来得正好，本府正要请教治盗之策。'</p><p>老残道：'大人以为，何为盗？'玉贤道：'凡偷窃抢劫者，皆为盗。本府治曹州一年，站笼站死了两千人，如今盗贼敛迹，夜不闭户。'老残听得心惊，却不动声色，又问：'大人可知，这些盗贼中，有多少是真盗，有多少是冤民？'</p><p>玉贤不悦道：'先生此言差矣！本府明察秋毫，岂会冤枉好人？'老残笑道：'大人明鉴。只是草民听闻，大人有个规矩：凡抓到盗贼，不问青红皂白，先站三天站笼。站得死便罢，站不死再放。可有此事？'</p><p>玉贤得意道：'正是！本府这叫<span class='trigger-word'>治乱世用重典<span class='trigger-popup'><strong>治乱世用重典</strong><br>玉贤的施政理念，借儒家经典为酷政辩护，揭示清官比贪官更可怕的逻辑。</span></span>。先生试想，若不严刑峻法，盗贼如何能绝？'</p><p>老残不再争辩，辞别出来，心中却想：这玉贤自以为清官，实则是个杀人魔王。那站笼之刑，高七尺，宽三尺，犯人站在其中，头露于外，脚下垫砖。每日抽去一砖，三日后脚不能着地，便活活吊死。这种刑罚，比凌迟还惨！</p><p>这日，老残在街头见一老妇痛哭，一问才知，她儿子因欠了地主一石米，被地主诬为盗贼，抓进站笼，三日便死了。老残听得怒火中烧，却无力相救，只能在心中记下：'清官玉贤，一年站死两千人。'</p>"
+  },
+  {
+    id: 5,
+    title: "第五回",
+    subtitle: "烈妇有心殉节 乡人无意逢殃",
+    location: "于家屯",
+    guide: "老残在于家屯目睹三代烈妇殉节的惨剧。通过于家儿媳被迫自杀的详细描写，揭露封建礼教'吃人'的本质，以及玉贤酷政对民间的渗透。",
+    keywords: ["烈妇","殉节","节妇","封建礼教","牌坊","于家屯"],
+    content: "<p>老残离开曹州城，来到于家屯。这村子不大，却出了件惊天动地的事。村口搭着灵棚，白幡招展，哭声震天。老残一问，才知是于家的媳妇殉节了。</p><p>原来，这于家是个书香门第，家中男人都死了，只剩婆媳二人。婆婆是个<span class='trigger-word'>节妇<span class='trigger-popup'><strong>节妇</strong><br>封建礼教对女性的束缚，要求寡妇守节终身，甚至以死明志。</span></span>，年轻时丈夫死了，便立志守节，如今六十岁了。媳妇过门不到一年，儿子也病死了。婆婆便逼媳妇殉节，说是于家的规矩，三代节妇，不能断了名声。</p><p>媳妇不肯，婆婆便绝食相逼，又请来族长、乡绅，轮番劝说。媳妇被逼无奈，只得投缳自尽。死后，官府还来表彰，立了牌坊，说是'烈妇'</p><p>老残听得毛骨悚然。他想，这哪里是节烈，分明是谋杀！那婆婆自己守了四十年寡，便要让媳妇也守，甚至死，这是何等残忍！更可怕的是，这种残忍，还被官府表彰，被乡绅称赞，被写入县志，流芳百世。</p><p>老残来到于家门口，只见那牌坊高耸，上书'三代节妇'四个大字。牌坊下，那婆婆正在接待宾客，满脸笑容，仿佛死的不是媳妇，而是完成了某种使命。老残长叹一声，想：这封建礼教，真是吃人不吐骨头！</p><p>当晚，老残在村中小店住宿，听那店主道：'先生，您老觉得这事如何？咱这于家屯，因出了节妇，如今名声大噪，连知府大人都来题字呢。'老残苦笑，无言以对。</p>"
+  },
+  {
+    id: 6,
+    title: "第六回",
+    subtitle: "万家流血顶染猩红 一席谈心辩生狐白",
+    location: "曹州府",
+    guide: "老残与庄宫保深谈，揭露玉贤'清官'背后的血腥。'万家流血顶染猩红'直指官员的红顶子是用百姓鲜血染成，同时通过狐白裘的比喻，探讨清官与贪官的区别。",
+    keywords: ["庄宫保","顶染猩红","红顶子","狐白裘","清官","贪官"],
+    content: "<p>老残回到曹州城，庄宫保派人来请。老残到了巡抚衙门，庄宫保屏退左右，叹道：'先生，本抚近日收到许多状子，都是告玉贤的。说他滥杀无辜，民怨沸腾。先生以为如何？'</p><p>老残道：'大人，玉贤之祸，甚于贪官。贪官要钱，清官要命。百姓宁愿遇贪官，不愿遇清官。'庄宫保惊道：'先生何出此言？'老残道：'贪官虽贪，尚有底线，知道留得百姓在，才有油水捞。清官如玉贤，自以为公正廉明，便肆无忌惮，草菅人命。他一年站死两千人，这两千条人命，换来的只是他的清名和升官。'</p><p>庄宫保沉默良久，道：'先生说的是。只是这玉贤，深得朝廷信任，本抚也奈何他不得。'老残道：'大人，您看这<span class='trigger-word'>顶戴花翎<span class='trigger-popup'><strong>顶戴花翎</strong><br>清代官员帽饰，红色顶珠代表高位，象征'顶染猩红'的批判。</span></span>，红彤彤的，可知是用什么染的？'</p><p>庄宫保道：'自然是朱砂。'老残摇头：'非也，是百姓的血！万家流血，顶染猩红。大人若不信，可到站笼边看看，那里的冤魂，还在哭泣呢。'</p><p>庄宫保听得动容，道：'先生高论，本抚记下了。只是如今朝廷以'清官'为楷模，本抚若参玉贤，反会被说成包庇贪官。'老残道：'大人不必急于一时。只需收集证据，待时机成熟，一举扳倒。'</p>"
+  },
+  {
+    id: 7,
+    title: "第七回",
+    subtitle: "借箸代筹一县策 纳楹闲访百城书",
+    location: "曹州府",
+    guide: "老残为庄宫保出谋划策，治理地方。通过'借箸代筹'的典故，展现老残的政治才能，同时收集各地县志，为著书做准备。",
+    keywords: ["借箸代筹","县志","安民","治盗","庄宫保"],
+    content: "<p>庄宫保见老残有经世之才，便留他在衙门中帮忙。这日，曹州府所属的一个县令来求教，说县里盗贼横行，不知如何治理。老残道：'治盗不如防盗，防盗不如安民。'</p><p>那县令问：'如何安民？'老残道：'首先，减免苛捐杂税，让百姓有活路；其次，兴修水利，让百姓有饭吃；再次，设立义学，让百姓有教化。百姓安居乐业，谁愿做盗贼？'</p><p>县令道：'先生说的是。只是这些都需要银子，县里穷，拿不出。'老残笑道：'大人可知道，玉贤一年站死两千人，每人平均家产十两，便是两万两。这两万两银子，若用来兴修水利，可灌溉万亩良田；用来设立义学，可教化千名子弟。如今却用来买棺材、立牌坊，岂不可惜？'</p><p>县令听得汗流浃背，连声道谢而去。庄宫保在旁听了，叹道：'先生真乃奇才！若得先生这样的官，天下何愁不治？'老残笑道：'草民不过是个江湖郎中，哪能做官？'</p><p>这日，老残闲来无事，便到城中书坊闲逛，收集各地县志。他想，要写一部揭露晚清弊政的书，必须有真凭实据。这些县志中，记载了各地的赋税、人口、灾害、案件，正是最好的素材。</p>"
+  },
+  {
+    id: 8,
+    title: "第八回",
+    subtitle: "桃花山月下遇虎 柏树峪雪中访贤",
+    location: "桃花山",
+    guide: "老残在桃花山遇猛虎，被隐士申子平所救。通过遇虎的惊险与访贤的静谧，展现知识分子'出世'与'入世'的抉择，申子平选择隐居避世。",
+    keywords: ["桃花山","申子平","隐士","猛虎","出世","入世"],
+    content: "<p>老残离开曹州，前往泰安。这日，路过桃花山，天色已晚，便在半山腰的一座破庙中歇脚。半夜，忽听外面虎啸声声，震得山摇地动。</p><p>老残吓得魂飞魄散，正要逃跑，只见庙门被推开，走进一个中年书生，手持长剑，笑道：'先生莫怕，那老虎已被我赶走了。'老残定睛一看，只见那书生身着青衫，面容清癯，仙风道骨，不似凡人。</p><p>书生自我介绍，姓申名子平，原是进士出身，因直言进谏，被贬为县令。他看透官场黑暗，便辞官隐居于此，与猛虎为伴，与松柏为友。老残叹道：'先生高洁，令人敬佩。只是如今国难当头，先生为何不出山救国？'</p><p>申子平笑道：'先生说的是。只是这天下，不是一两个人能救的。你看那朝廷，皇帝年幼，太后专权，官员腐败，民不聊生。我若出山，不过多一个陪葬的罢了。不如在此隐居，著书立说，留待后人。'</p><p>老残默然。他想，申子平的选择，固然清高，可天下苍生怎么办？他自己选择游历，又何尝不是另一种逃避？两人谈了一夜，从孔孟之道，谈到西洋之学，越谈越投机。</p><p>次日清晨，老残告别申子平，继续上路。回望桃花山，只见云雾缭绕，仿佛仙境。老残想，这山中隐士，与那城中清官，哪个更高明？他一时也想不明白。</p>"
+  },
+  {
+    id: 9,
+    title: "第九回",
+    subtitle: "一客吟诗负手面壁 三人品茗促膝谈心",
+    location: "曲阜",
+    guide: "老残抵达曲阜，在孔庙与两位学者品茗论学。通过'负手面壁'与'促膝谈心'的对比，探讨儒学在晚清的困境，以及经世致用的思想。",
+    keywords: ["孔庙","顾炎武","王夫之","儒学","经世致用","天下兴亡"],
+    content: "<p>老残到了曲阜，先去孔庙参拜。那孔庙规模宏大，金碧辉煌，却少了几分圣人的质朴。老残在殿中徘徊，见一老者负手面壁，口中念念有词。</p><p>老残上前搭话，那老者姓顾名炎武，字宁人，是明末清初的大儒。老残惊道：'顾先生不是已去世二百年了吗？'老者笑道：'老朽虽死，精神不死。先生来此，可是为了寻道？'</p><p>老残道：'正是。晚生不才，想写一部书，揭露晚清弊政，却不知从何写起。'顾炎武道：'先生可记得我那句'天下兴亡，匹夫有责'？写书不是为了骂官，而是为了醒民。'</p><p>正说着，又走来一人，姓王名夫之，字而农，也是明末清初的大儒。三人便在孔庙的杏坛下，品茗谈心。王夫之道：'如今这孔孟之道，被后人用坏了。满口仁义道德，一肚子男盗女娼。先生要写书，需得正本清源。'</p><p>老残道：'二位先生说的是。只是如今西学东渐，有人主张全盘西化，有人主张中体西用，晚生也不知该听谁的。'顾炎武道：'中学有中学的精华，西学有西学的长处。关键是实事求是，经世致用。'</p><p>三人谈了一天，老残受益匪浅。他想，这孔庙之中，竟能遇到前朝大儒，真是奇遇。或许，这是圣人在指点他吧。</p>"
+  },
+  {
+    id: 10,
+    title: "第十回",
+    subtitle: "骊龙双珠光照琴瑟 犀牛一角声叶箜篌",
+    location: "曲阜",
+    guide: "老残在孔庙听古乐，通过'骊龙双珠'与'犀牛一角'的意象，探讨艺术与道德的关系，同时反思传统文化在现代的传承问题。",
+    keywords: ["古琴","箜篌","古乐","礼乐","传统文化","文王操"],
+    content: "<p>这日，孔庙举行祭孔大典，老残也去观礼。那场面庄严肃穆，钟鼓齐鸣，八佾舞于庭。老残看着，心中却有些疑惑：这孔子若地下有知，看到后人如此排场，是喜是忧？</p><p>典礼完毕，有一老琴师献上<span class='trigger-word'>古琴<span class='trigger-popup'><strong>古琴</strong><br>儒家礼乐文化的象征，与后文箜篌形成中西音乐对比。</span></span>一曲，名曰《文王操》。那琴声古朴典雅，如高山流水，如幽谷泉鸣。老残听得入神，仿佛看到文王在渭水之滨，访贤求道。</p><p>琴师道：'先生可知，这古琴有七弦，象征君臣、父子、夫妇、兄弟、朋友五伦，加上文武二弦。如今的人，只知追求西洋的钢琴、小提琴，却不知这古琴中，有大道存焉。'</p><p>老残点头称是。他想，这传统文化，确实需要传承。可如今这世道，列强环伺，国难当头，光有古琴雅乐，能救国吗？琴师似乎看透他的心思，道：'先生，救国不在器物，而在人心。这古琴能正人心，便是救国。'</p><p>当晚，老残在客店中，辗转难眠。他想，申子平隐居，顾炎武著书，琴师正乐，都是在以自己的方式救国。他老残，也该找到自己的方式。</p>"
+  },
+  {
+    id: 11,
+    title: "第十一回",
+    subtitle: "疫鼠传殃成害马 痼犬流灾化毒龙",
+    location: "济宁府",
+    guide: "老残在济宁遭遇鼠疫，挺身而出救治百姓。通过'疫鼠'与'痼犬'的比喻，展现瘟疫的可怕，同时体现老残的医者仁心。",
+    keywords: ["鼠疫","瘟疫","济宁","救治","医者仁心","活菩萨"],
+    content: "<p>老残离开曲阜，来到济宁府。刚进城，便见街上行人稀少，店铺关门，空气中弥漫着一股腐臭。一打听，原来城中爆发了<span class='trigger-word'>鼠疫<span class='trigger-popup'><strong>鼠疫</strong><br>清末常见传染病，此处象征天灾人祸交织，考验人性。</span></span>，已死了上百人。</p><p>老残本是郎中，见此情景，岂能袖手旁观？他立刻找到知府，自告奋勇，要参与救治。知府正愁无人敢近病人，见老残主动请缨，大喜过望，当即拨了一间空房，作为诊所。</p><p>老残戴上口罩（这是他从西洋医书中看来的），配制了清热解毒的药方，又教百姓用石灰消毒，用艾草熏屋。他日夜不休，救治了上百人，自己也险些被传染。</p><p>这日，老残救活了一个小女孩，那女孩的母亲跪地磕头，泣道：'先生救命之恩，奴家愿做牛做马报答！'老残扶起她，道：'大嫂言重了。我老残学医，就是为了救人。只是这瘟疫，不是天灾，是人祸。'</p><p>原来，这鼠疫的起因，是官府贪污河工银子，导致河道淤塞，污水横流，老鼠成群。老残想，这玉贤之类的清官，只顾站笼杀人，却不顾百姓死活，真是可恨！</p><p>经过半月奋战，瘟疫终于平息。百姓们称老残为'活菩萨'，要给他立生祠。老残笑道：'我老残不过是个江湖郎中，哪敢当此大名？只要百姓安居乐业，我便心满意足了。'</p>"
+  },
+  {
+    id: 12,
+    title: "第十二回",
+    subtitle: "寒风冻塞黄河水 暖气催成白雪辞",
+    location: "济宁府",
+    guide: "老残在济宁过冬，黄河冰封。通过严寒与暖气的对比，展现自然环境的严酷，同时老残开始动笔写作，'白雪辞'象征创作的开始。",
+    keywords: ["黄河冰封","写作","白雪辞","著书","冬天"],
+    content: "<p>老残在济宁住了下来，这日正值隆冬，<span class='trigger-word'>黄河冰封<span class='trigger-popup'><strong>黄河冰封</strong><br>北方冬季景象，象征时局的凝滞与希望的到来。</span></span>，千里如银。老残站在河边，看那冰层厚达三尺，车马可在上面行走。他想，这黄河，夏天泛滥成灾，冬天冰封千里，真是难以驯服。</p><p>回到客店，老残生起炭火，开始动笔写书。他要把这一路的见闻，都记录下来：济南的水患、白妞的歌声、玉贤的酷政、于家的烈妇、申子平的隐居、孔庙的论学、济宁的瘟疫……</p><p>他给自己这本书取名《老残游记》，既是游记，也是揭露。他想，这晚清的社会，就像这冰封的黄河，表面平静，底下却暗流涌动。他要用笔，凿开这冰层，让世人看到下面的真相。</p><p>这日，黄人瑞来访。黄人瑞是老残在济南认识的朋友，如今也在济宁。他看了老残的书稿，叹道：'先生此书，真是字字血泪！只是这名字，'老残'二字，未免太自谦了。'老残笑道：'我本就是残废之人，这天下也是残破之世，不叫老残，叫什么？'</p><p>黄人瑞道：'先生过谦了。依我看来，先生是这黑暗中的一盏明灯。'老残摇头：'我哪是什么明灯？不过是萤火虫罢了。但愿这萤火虫多了，也能照亮一方。'</p>"
+  },
+  {
+    id: 13,
+    title: "第十三回",
+    subtitle: "娓娓青灯女儿酸语 滔滔黄水观察嘉谟",
+    location: "济宁府",
+    guide: "老残与黄人瑞夜谈，听翠环讲述身世。通过'女儿酸语'与'观察嘉谟'的对比，展现底层女性的苦难与官员的空谈，翠环姐妹的命运成为全书重要线索。",
+    keywords: ["翠花","翠环","黄人瑞","身世","歌女","沦落风尘"],
+    content: "<p>这晚，黄人瑞邀老残饮酒，又叫了两个歌女陪席。一个名叫<span class='trigger-word'>翠花<span class='trigger-popup'><strong>翠花</strong><br>与翠环同为落难女子，后被迫害致死，成为酷吏政治的牺牲品。</span></span>，一个名叫<span class='trigger-word'>翠环<span class='trigger-popup'><strong>翠环</strong><br>全书重要女性人物，后随老残从良，象征被拯救的希望。</span></span>，本是官宦之女，因父亲被冤杀，流落风尘。</p><p>翠花年约二十，容貌秀丽，性格刚烈；翠环年约十八，温婉可人，善弹琵琶。两人轮流唱曲，声音凄婉，如泣如诉。老残问：'二位姑娘，因何流落至此？'</p><p>翠环放下琵琶，叹道：'先生有所不知，我父本是知县，因得罪了上司，被诬为贪官，下狱而死。家产抄没，母亲病亡，我姐妹二人，被卖入娼门。'说罢，泪如雨下。</p><p>老残听得怒火中烧，道：'这还有王法吗？'翠花冷笑道：'王法？王法就是当官的说了算！我父若是真贪，也就罢了；可他却是清官，只因不肯同流合污，便被陷害。这世道，清官做不得！'</p><p>黄人瑞道：'二位姑娘莫悲，我黄人瑞虽不才，愿为二位赎身，从良嫁人。'翠花摇头：'黄老爷好意，奴家心领了。只是这仇未报，岂能安心嫁人？'</p><p>老残问道：'令尊是被谁陷害的？'翠花咬牙道：'就是如今升任布政使的玉贤！'老残大惊：'原来是他！'他想起在曹州见过的玉贤，那副清官的模样，背地里竟如此卑鄙！</p><p>当晚，老残彻夜难眠。他想，这玉贤，站笼杀人已是可恨，如今又陷害忠良，逼人为娼，真是罪大恶极！他决心，一定要为翠花姐妹讨回公道。</p>"
+  },
+  {
+    id: 14,
+    title: "第十四回",
+    subtitle: "大县若蛙半浮水面 小船如蚁分送馒头",
+    location: "黄河沿岸",
+    guide: "老残继续北上，目睹黄河泛滥后的惨状。通过'大县若蛙'的意象，展现水患的毁灭性，同时老残参与救灾，体现其医者仁心。",
+    keywords: ["洪水","大县若蛙","小船如蚁","救灾","黄河泛滥"],
+    content: "<p>老残乘船北行，这日来到黄河入鲁之处，只见洪水滔天，一片汪洋。原本繁华的县城，如今只露出半截城墙，如<span class='trigger-word'>大县若蛙<span class='trigger-popup'><strong>大县若蛙</strong><br>形容洪水淹没县城，只剩屋顶如蛙背浮于水面，极具视觉冲击力。</span></span>，半浮水面。百姓们爬在屋顶上呼救，哭声震天。</p><p>老残见状，连忙让船家靠岸，参与救灾。他见官府的救灾船迟迟不来，便自掏腰包，买了几袋馒头，用<span class='trigger-word'>小船如蚁<span class='trigger-popup'><strong>小船如蚁</strong><br>形容救灾小船在洪水中穿梭，如蚂蚁般忙碌却杯水车薪。</span></span>，分送给灾民。他自己则蹚着齐腰深的洪水，给受伤的人包扎伤口。</p><p>这日，老残救起一个老者，那老者道：'先生救命之恩，老夫无以为报。只是这黄河水患，不是天灾，是人祸啊！官府贪污河工银子，堤坝都是虚的，百姓怎能不遭殃？'老残听得心如刀绞，想自己虽能救一人，却救不了这天下苍生。</p><p>当晚，老残在临时搭建的帐篷中，写下一段文字：'吾辈生于斯世，眼见百姓涂炭，心如火焚。然一人之力，毕竟有限。唯愿后世有人，读吾此书，知此世之弊，或能有所改良，则吾愿足矣。'</p><p>正是：洪水滔天民倒悬，书生无力补苍天。唯将血泪研为墨，留与后人仔细看。</p>"
+  },
+  {
+    id: 15,
+    title: "第十五回",
+    subtitle: "烈焰有声惊二翠 严刑无度逼孤孀",
+    location: "北直隶",
+    guide: "老残抵达北直隶，得知翠花被玉贤迫害致死的噩耗。通过'烈焰'与'严刑'的对比，展现酷吏政治的残酷，同时翠环的命运出现转折。",
+    keywords: ["翠花之死","玉贤","烈焰","严刑","迫害","殉难"],
+    content: "<p>老残到了北直隶，刚进城，便见黄人瑞迎面而来，面色惨白。黄人瑞拉着老残的手，泣道：'先生，翠花……翠花她……被玉贤那贼子害死了！'</p><p>老残如遭雷击，半晌说不出话来。原来，玉贤得知翠花与老残有往来，便将她抓入大牢，严刑拷打，逼她诬陷老残为白莲教妖人。翠花宁死不从，被活活<span class='trigger-word'>烈焰<span class='trigger-popup'><strong>烈焰</strong><br>指火刑或烙刑，此处象征酷吏的残暴手段。</span></span>烧死，年仅十九岁。</p><p>老残悲愤交加，拔剑就要去找玉拼命。黄人瑞拦住他道：'先生不可！玉贤如今已是布政使，权势熏天，先生此去，只是送死！'老残冷静下来，道：'难道就让这贼子逍遥法外？'</p><p>黄人瑞道：'君子报仇，十年不晚。先生不如先写折子，上奏朝廷，同时联络御史，共同参奏。'老残点头，当下便写了一篇长达万言的奏折，详述玉贤在曹州、济南的暴行，以及翠花被害的经过。</p><p>这日，老残去狱中探望翠环。翠环已被折磨得不成人形，见老残来，强撑着道：'先生，姐姐死得冤啊！她临终前让我转告先生，不要为她报仇，要先生保重身体，写完那本书，让天下人知道这世道的黑暗……'</p><p>老残泪流满面，握住翠环的手道：'姑娘放心，我老残若不除此贼子，誓不为人！'他取出随身携带的银子，贿赂狱卒，将翠环救出，送到黄人瑞府中养伤。</p><p>正是：严刑无度逼孤孀，烈焰无情照夜寒。他日若得青锋在手，斩尽人间不义官。</p>"
+  },
+  {
+    id: 16,
+    title: "第十六回",
+    subtitle: "六千金买得凌迟罪 一封书驱走丧门星",
+    location: "北直隶",
+    guide: "老残通过庄宫保的关系，终于将玉贤扳倒。通过'六千金'与'一封书'的对比，展现晚清官场的金钱政治，同时正义得到伸张。",
+    keywords: ["六千金","凌迟","庄宫保","奏折","扳倒","金钱政治"],
+    content: "<p>却说老残写了奏折，却不知如何递到朝廷。这日，庄宫保派人来请，老残便去拜访。庄宫保道：'先生，本抚已得知玉贤的罪行，只是此人如今势力极大，若要扳倒他，需得花费些银子。'</p><p>老残道：'大人需要多少？'庄宫保道：'至少要<span class='trigger-word'>六千金<span class='trigger-popup'><strong>六千金</strong><br>指六千两白银，揭露晚清官场买官卖官、以钱通神的腐败。</span></span>，打通关节，方能递到御前。'老残咬咬牙，将自己多年积蓄，加上黄人瑞的资助，凑了六千金，交给庄宫保。</p><p>庄宫保拿着银子，上下打点，终于将奏折递到了慈禧太后手中。慈禧看了，勃然大怒，当即下旨，将玉贤革职查办，押解进京。玉贤得知消息，吓得魂飞魄散，连夜逃跑，却被官兵抓获。</p><p>这日，老残在街头看到玉贤被押解进京，只见他枷锁缠身，面如死灰，早已没了往日的威风。百姓们夹道欢呼，有的扔石头，有的吐口水。老残看着这一幕，心中却没有丝毫快意，只是长叹一声：'早知今日，何必当初！'</p><p>庄宫保对老残道：'先生，如今玉贤已倒，您老有何打算？'老残道：'草民想继续游历，写完那本书。'庄宫保道：'先生高志，本抚佩服。只是这世道，不是一本书能改变的。'老残笑道：'大人说的是。但有一人读，便有一人知；有一人知，便有一人思。日积月累，或能有成。'</p><p>正是：一封书驱走丧门星，六千金买得凌迟罪。官场如戏场，今日你方唱罢我登场，只是苦了百姓。</p>"
+  },
+  {
+    id: 17,
+    title: "第十七回",
+    subtitle: "铁炮一声公堂解索 瑶琴三叠旅舍衔环",
+    location: "北直隶",
+    guide: "玉贤被凌迟处死，老残为其收尸。通过'铁炮'与'瑶琴'的对比，展现生命的脆弱与艺术的永恒，同时老残完成对玉贤的复杂情感升华。",
+    keywords: ["铁炮","凌迟","瑶琴","广陵散","收尸","清官之墓"],
+    content: "<p>却说玉贤被押解进京，经三法司会审，定为凌迟处死。这日，老残来到刑场，只见人山人海，都在等着看这'清官'的下场。</p><p>一声<span class='trigger-word'>铁炮<span class='trigger-popup'><strong>铁炮</strong><br>指刑场号令炮，象征封建刑法的残酷与威严。</span></span>响过，玉贤被绑在木桩上，刽子手开始行刑。老残不忍看，转身离去。走了几步，又回头，只见玉贤已奄奄一息，嘴里还在念叨：'我……我是清官……我是清官……'</p><p>老残心中五味杂陈。这玉贤，虽是酷吏，却也曾想做个好官，只是被这黑暗的官场扭曲了心性。老残出钱，买了口棺材，将玉贤收葬，并在墓前立了一块碑，上书：'清官玉贤之墓'。</p><p>旁人不解，问：'先生，这玉贤害死了那么多人，为何还称他为清官？'老残道：'他自以为是清官，就让他带着这个名号去吧。只是后人读史，当知清官未必不酷，酷吏未必不贪。'</p><p>当晚，老残在旅舍中，弹起<span class='trigger-word'>瑶琴<span class='trigger-popup'><strong>瑶琴</strong><br>玉琴，象征文人的情怀与对生命的哀悼。</span></span>，奏了一曲《广陵散》。琴声凄婉，如泣如诉，仿佛在哀悼这乱世中迷失的灵魂。弹到第三叠，老残忽然弦断，手指流血，他却浑然不觉。</p><p>正是：铁炮一声公堂解索，瑶琴三叠旅舍衔环。清官酷吏皆成土，唯有琴声绕梁间。</p>"
+  },
+  {
+    id: 18,
+    title: "第十八回",
+    subtitle: "白太守谈笑释奇冤 铁先生风霜访大案",
+    location: "北直隶",
+    guide: "老残遇到新任太守白公，两人联手破了一件奇案。通过'谈笑释奇冤'，展现理想官员的形象，同时老残的侦探才能得以展现。",
+    keywords: ["白太守","白公","奇案","破案","侦探","幕僚"],
+    content: "<p>却说北直隶新来了一位太守，姓白名公，是个进士出身，颇有政声。这日，老残去拜访，白公见老残谈吐不凡，便留他做了幕僚。</p><p>这日，城中出了一件奇案：一家富户被盗，主人被杀，却找不到凶手。白公查了半月，毫无头绪，便请老残帮忙。老残到现场一看，只见门窗完好，显然不是外盗；家中仆人个个惊慌，却有一人神色自若。</p><p>老残指着那人道：'凶手就是你！'那人大惊，想要逃跑，被官兵拿下。原来，这人是富户的管家，因贪图财产，勾结强盗，里应外合，杀了主人。白公叹道：'先生真神人也！'</p><p>老残笑道：'大人过奖。这案子其实不难，只是大人太过仁慈，不愿相信人心之恶。'白公道：'先生说的是。本府原以为，只要为官清正，百姓自然安居乐业。如今看来，这世道，不是清正就能治好的。'</p><p>老残道：'大人，清正只是底线，还需有智慧、有手段。如今天下，外有列强，内有民变，非变法不可救。'白公点头道：'先生高见。本府正想上书朝廷，请求变法，先生可否代笔？'</p><p>老残欣然应允，当下便写了一篇《变法刍议》，提出'废科举、兴学堂、练新军、开民智'四条建议。白公看了，赞不绝口，当即上奏朝廷。</p><p>正是：白太守谈笑释奇冤，铁先生风霜访大案。书生报国无他物，唯有手中笔如椽。</p>"
+  },
+  {
+    id: 19,
+    title: "第十九回",
+    subtitle: "齐东村重摇铁串铃 济南府巧设金钱套",
+    location: "济南府",
+    guide: "老残回到济南，重操旧业。通过'重摇铁串铃'，象征回归初心，同时揭露济南府的新式腐败——'金钱套'。",
+    keywords: ["铁串铃","金钱套","回归","初心","庄宫保","腐败"],
+    content: "<p>老残在北直隶住了半年，见变法无望，便辞了白公，回到济南。这日，他重新<span class='trigger-word'>摇起铁串铃<span class='trigger-popup'><strong>铁串铃</strong><br>江湖郎中的标志，象征老残回归平民身份，不忘初心。</span></span>，在街头行医。</p><p>百姓们听说老残回来了，纷纷前来探望。有的送鸡蛋，有的送布鞋，老残一一谢过。他想，自己虽曾出入官府，却从未忘记这民间的疾苦。如今重操旧业，反倒心安。</p><p>这日，老残在街头遇到张秀才，张秀才道：'先生，您老可知道，咱这济南府，如今出了新花样？官府不再明着收税，却设了个金钱套，逼百姓借钱，然后收取高额利息，许多人因此家破人亡。'老残听得大怒，道：'这简直是明抢！'</p><p>老残决定调查此事，发现这金钱套的背后，竟是庄宫保的侄子。老残左右为难：若揭发，对不起庄宫保；若不揭发，对不起百姓。最终，老残还是写了折子，上奏朝廷，请求废除金钱套。</p><p>正是：齐东村重摇铁串铃，济南府巧设金钱套。官府不搜刮，百姓已苦；官府一搜刮，百姓更苦。</p>"
+  },
+  {
+    id: 20,
+    title: "第二十回",
+    subtitle: "浪子金银伐性斧 道人冰雪返魂香",
+    location: "济南府",
+    guide: "全书终章。老残偶遇道士，得授'返魂香'，象征精神的救赎。同时反思'浪子金银'的虚无，完成从'揭弊'到'救心'的主题升华。",
+    keywords: ["返魂香","道人","伐性之斧","救赎","人心","全书终"],
+    content: "<p>却说老残在济南住了数月，这日来到千佛山下，偶遇一位<span class='trigger-word'>道人<span class='trigger-popup'><strong>道人</strong><br>象征超脱世俗的智慧，为老残指明精神出路。</span></span>。那道人身着破衣，手持拂尘，仙风道骨，不似凡人。</p><p>道人见老残，笑道：'先生可是铁英？老朽等候多时了。'老残惊道：'仙长怎知我姓名？'道人道：'先生这些年所作所为，老朽尽知。先生想以一书救天下，殊不知，这天下不是书能救的。'</p><p>老残黯然道：'仙长说的是。只是晚辈实在不忍见百姓受苦，又无力改变，唯有著书，以警后人。'道人点头道：'先生有此心，已是难得。老朽有一物相赠，名曰<span class='trigger-word'>返魂香<span class='trigger-popup'><strong>返魂香</strong><br>传说中能起死回生的香料，象征精神觉醒与人性复苏。</span></span>，能醒人迷梦，先生或可一试。'</p><p>说罢，道人取出一包香料，递给老残，转身离去，转眼不见。老残追之不及，只得收下香料，心中疑惑。</p><p>这日，老残在街头行医，遇到一个富家浪子，因挥霍无度，身患重病。老残用返魂香为其熏治，那浪子忽然痛哭流涕，道：'我错了！我这些年，把金银当性命，却不知金银是<span class='trigger-word'>伐性之斧<span class='trigger-popup'><strong>伐性之斧</strong><br>指损害性命的利斧，比喻纵欲伤身的危害。</span></span>，如今病入膏肓，悔之晚矣！'</p><p>老残叹道：'公子能悟，为时不晚。这返魂香，能救身，更能救心。'浪子从此改过自新，散尽家财，救济穷人。</p><p>老残见此，恍然大悟：原来这天下，不是制度能救的，不是书本能救的，唯有唤醒人心，方能真正得救。他回到客店，提笔写下《老残游记》最后一页：'世事如烟，人生如梦。唯有良知，不可磨灭。愿后世读者，知我苦心，继我未竟之业，则老残虽死，犹生也。'</p><p>正是：浪子金银伐性斧，道人冰雪返魂香。一书写尽天下弊，留待后人细思量。</p><p>（全书完）</p>"
+  }
+];
+
+const eventsData = [
+  { id: 1, title: "黄河水患", chapter: "第1回", chapterId: 1, desc: "济南府黄河决口，官府贪污河工银子，堤坝用稻草包土，导致百姓流离失所。" },
+  { id: 2, title: "白妞绝调", chapter: "第2回", chapterId: 2, desc: "明湖居听白妞王小玉唱《梨花大鼓》，余音绕梁，三日不绝。" },
+  { id: 3, title: "玉贤酷政", chapter: "第3-6回", chapterId: 3, desc: "曹州知府玉贤以'清官'自居，实则酷吏，一年打死百余人。" },
+  { id: 4, title: "泰山遇虎", chapter: "第8回", chapterId: 8, desc: "老残在桃花山遇猛虎，被隐士申子平所救。" },
+  { id: 5, title: "孔庙论学", chapter: "第9-10回", chapterId: 9, desc: "曲阜孔庙与顾炎武、王船山论学，探讨儒学在晚清的困境。" },
+  { id: 6, title: "济宁瘟疫", chapter: "第11回", chapterId: 11, desc: "老残在济宁救治鼠疫患者上百人，被称为'活菩萨'。" },
+  { id: 7, title: "翠花殉难", chapter: "第15回", chapterId: 15, desc: "玉贤迫害翠花致死，老残悲愤交加，写万言奏折上奏朝廷。" },
+  { id: 8, title: "返魂香悟", chapter: "第20回", chapterId: 20, desc: "千佛山下遇道人，得返魂香，悟出救天下不在制度而在人心。" }
+];
+// ==================== 双男声音色系统 ====================
+const VoiceSystem = {
+  // 音色配置
+  profiles: {
+    narrator: {  // 朗读：优雅稳重
+      name: 'narrator',
+      rate: 0.85,
+      pitch: 0.75,
+      volume: 1.0,
+      description: '优雅稳重，适合章节朗读',
+      selector: (voices) => voices.find(v => 
+        v.lang.includes('zh') && 
+        (v.name.includes('Yunxi') ||      // 阿里云 Yunxi 男声
+         v.name.includes('Yunyang') ||     // 阿里云 Yunyang 稳重男声
+         v.name.includes('Kangkang') ||    // Windows 稳重男声
+         (v.name.includes('Male') && !v.name.includes('Natural')))
+      )
+    },
+    chat: {  // 对话：亲切自然
+      name: 'chat',
+      rate: 1.0,
+      pitch: 0.9,
+      volume: 0.95,
+      description: '亲切自然，适合聊天互动',
+      selector: (voices) => voices.find(v =>
+        v.lang.includes('zh') &&
+        (v.name.includes('Yunjian') ||     // 阿里云 Yunjian 亲切男声
+         v.name.includes('Yunye') ||        // 温和男声
+         v.name.includes('Natural') ||      // 自然音色
+         v.name.includes('Microsoft Yaoyao') === false)
+      )
+    }
+  },
+  
+  // 缓存
+  cache: {
+    narrator: null,
+    chat: null,
+    initialized: false,
+    current: 'narrator'
+  },
+  
+  // 用户自定义设置
+  userSettings: {
+    rate: 0.85,
+    pitch: 0.8,
+    autoScroll: true
+  },
+  
+  // 初始化
+  async init() {
+    if (this.cache.initialized) return;
+    
+    // 等待语音列表
+    let voices = window.speechSynthesis.getVoices();
+    if (voices.length === 0) {
+      await new Promise(resolve => {
+        window.speechSynthesis.onvoiceschanged = () => {
+          voices = window.speechSynthesis.getVoices();
+          resolve();
+        };
+        // 超时保护
+        setTimeout(() => {
+          voices = window.speechSynthesis.getVoices();
+          if (voices.length > 0) resolve();
+        }, 1000);
+      });
+    }
+    
+    // 筛选中文男声
+    const zhMaleVoices = voices.filter(v => 
+      v.lang.includes('zh') && 
+      !v.name.includes('Female') &&
+      !v.name.includes('Yaoyao') &&
+      !v.name.includes('Xiaoxiao') &&
+      !v.name.includes('Huihui')
+    );
+    
+    console.log('可用中文男声:', zhMaleVoices.map(v => v.name));
+    
+    // 分配音色
+    this.cache.narrator = this.profiles.narrator.selector(zhMaleVoices) || zhMaleVoices[0] || voices[0];
+    this.cache.chat = this.profiles.chat.selector(zhMaleVoices) || this.cache.narrator || voices[0];
+    
+    this.cache.initialized = true;
+    
+    // 显示音色信息
+    console.log('🎙️ 朗读音色:', this.cache.narrator?.name);
+    console.log('💬 对话音色:', this.cache.chat?.name);
+    
+    // 更新UI显示
+    this.updateVoiceDisplay();
+  },
+  
+  // 智能选择音色
+  selectVoice(text, context = 'auto') {
+    if (context === 'narrator') return this.cache.narrator;
+    if (context === 'chat') return this.cache.chat;
+    
+    // 自动判断
+    const isNarrative = 
+      text.length > 80 &&
+      (text.includes('。') || text.includes('；') || text.includes('，')) &&
+      !text.includes('？') &&
+      !text.includes('！') &&
+      (text.includes('先生') || text.includes('老残') || text.includes('正是') || text.includes('却说'));
+    
+    return isNarrative ? this.cache.narrator : this.cache.chat;
+  },
+  
+  // 创建语音 utterance
+  createUtterance(text, voiceType = 'auto') {
+    const voice = this.selectVoice(text, voiceType);
+    const profile = voiceType === 'chat' ? this.profiles.chat : 
+                   (voiceType === 'narrator' ? this.profiles.narrator : 
+                    (voice === this.cache.chat ? this.profiles.chat : this.profiles.narrator));
+    
+    const utter = new SpeechSynthesisUtterance(text);
+    utter.voice = voice;
+    utter.rate = this.userSettings.rate * (profile.rate / 0.85);  // 基于用户设置调整
+    utter.pitch = this.userSettings.pitch * (profile.pitch / 0.8);
+    utter.volume = profile.volume;
+    
+    return utter;
+  },
+  
+  // 更新UI显示
+  updateVoiceDisplay() {
+    const narratorName = this.cache.narrator?.name?.split(' ')[0] || '默认';
+    const chatName = this.cache.chat?.name?.split(' ')[0] || '默认';
+    console.log(`当前音色 - 朗读: ${narratorName}, 对话: ${chatName}`);
+  },
+  
+  // 预览音色
+  preview(type) {
+    const text = type === 'narrator' 
+      ? '话说山东济南府，有个姓铁名英的，号老残。'
+      : '您好！我是老残，本名铁英，江湖游医。';
+    
+    const utter = this.createUtterance(text, type);
+    window.speechSynthesis.cancel();
+    window.speechSynthesis.speak(utter);
+  }
+};
+
+// ==================== 智能响应引擎 ====================
+const ResponseEngine = {
+  // 知识库：事实层
+  facts: {
+    '老残': {
+      keywords: ['老残', '铁英', '主人公', '主角', '你是谁'],
+      answers: [
+        '老残本名铁英，江湖游医，走方郎中。平生喜管闲事，好打抱不平。',
+        '我乃铁英，号老残，一介江湖郎中，却也想为这天下留点真话。',
+        '老残不过是残废之人，在这残破之世，摇着铁串铃，走南闯北。'
+      ],
+      related: ['刘鹗', '玉贤', '白妞', '医术']
+    },
+    '刘鹗': {
+      keywords: ['刘鹗', '作者', '铁云', '谁写的'],
+      answers: [
+        '刘鹗，字铁云，清末小说家、金石学家。《老残游记》为其代表作。',
+        '刘铁云先生，以老残之名，写尽晚清百态。鲁迅评其为晚清四大谴责小说之一。'
+      ]
+    },
+    '玉贤': {
+      keywords: ['玉贤', '玉大人', '清官', '酷吏', '知府'],
+      answers: [
+        '玉贤，曹州知府，以清官自居，实则酷吏。一年站笼站死两千人。',
+        '这玉贤，借清名以行酷政，常说"治乱世用重典"，把百姓当贼防。',
+        '清官未必不酷，酷吏未必不贪。玉贤之害，甚于贪官。'
+      ],
+      related: ['翠花', '庄宫保', '站笼']
+    },
+    '白妞': {
+      keywords: ['白妞', '王小玉', '黑妞', '说书', '梨花大鼓', '唱歌'],
+      answers: [
+        '白妞王小玉，济南明湖居歌女，唱《梨花大鼓》，余音绕梁，三日不绝。',
+        '那白妞的嗓子，像是天上传下来的。一曲终了，满座宾客无不掩面而泣。',
+        '白妞虽是歌女，却比那些贪官污吏高贵得多。'
+      ]
+    },
+    '翠花': {
+      keywords: ['翠花', '翠环', '姐妹', '歌女'],
+      answers: [
+        '翠花、翠环本为官宦之女，家道中落流落风尘。翠花后被玉贤迫害致死。',
+        '翠花性格刚烈，宁死不从玉贤的诬陷，被活活烧死，年仅十九岁。'
+      ]
+    },
+    '主题': {
+      keywords: ['主题', '中心思想', '讲什么', '主要内容', '为什么写'],
+      answers: [
+        '揭晚清之弊，救人心之亡。从揭制度之腐败，到悟人心之重要。',
+        '此书借老残游历，揭官场黑暗，记民间绝技，叹世道人心。',
+        '老残之游，乃精神之升华。一书写尽天下弊，留待后人细思量。'
+      ]
+    },
+    '黄河': {
+      keywords: ['黄河', '水患', '洪水', '决口'],
+      answers: [
+        '黄河三年两决口，非天灾，实人祸。官府贪污河工银子，堤坝用稻草包土。',
+        '那黄河水患，看似天灾，实则是人祸。万家流血，顶染猩红。'
+      ]
+    },
+    '晚清': {
+      keywords: ['晚清', '清末', '时代背景', '历史'],
+      answers: [
+        '晚清者，大厦将倾之际也。外有列强环伺，内有民变四起，官场腐败，民生凋敝。',
+        '老残所见，乃盛世之表象，衰世之实相。'
+      ]
+    }
+  },
+  
+  // 闲聊库：包容层
+  smallTalk: {
+    greetings: {
+      patterns: ['你好', '您好', '在吗', '嗨', 'hello', 'hi', '早上好', '晚上好'],
+      responses: [
+        '客官安好！老残这厢有礼了。',
+        '先生远道而来，快请坐。今日有幸与先生一谈。',
+        '呵呵，今日天气不错，先生想聊些什么？'
+      ]
+    },
+    time: {
+      patterns: ['时间', '几点', '日期', '今天几号', '现在'],
+      responses: () => {
+        const now = new Date();
+        return [
+          `此刻是${now.toLocaleTimeString('zh-CN')}，先生问这作甚？`,
+          `如今是${now.toLocaleDateString('zh-CN')}，光阴似箭啊。`
+        ];
+      }
+    },
+    weather: {
+      patterns: ['天气', '下雨', '晴天', '冷', '热', '温度'],
+      responses: [
+        '天有不测风云，人有旦夕祸福。管他风雨晴晦，老残只管走我的路。',
+        '这天气，就像这世道，说变就变。先生可要多保重身体。',
+        '老残走南闯北，什么天气没见过？风雨无阻罢了。'
+      ]
+    },
+    mood: {
+      patterns: ['怎么样', '好吗', '还好吗', '最近如何'],
+      responses: [
+        '老残一把老骨头，还能摇铃行医，便是好的。',
+        '世道艰难，但老残还能写书救人，心满意足。',
+        '先生关心，老残感激。只是这天下百姓，还有许多苦的。'
+      ]
+    },
+    philosophy: {
+      patterns: ['人生', '意义', '为什么活', '哲学', '道理'],
+      responses: [
+        '老残活了半辈子，只知救人一命，胜造七级浮屠。',
+        '世事洞明皆学问，人情练达即文章。先生觉得呢？',
+        '人生如梦，世事如烟。唯有良知，不可磨灭。'
+      ]
+    },
+    compliments: {
+      patterns: ['厉害', '棒', '好', '聪明', '佩服', '了不起'],
+      responses: [
+        '先生过奖了，老残不过是个江湖郎中。',
+        '哪里哪里，先生才是真知灼见。',
+        '老残惭愧，只是做了点分内之事。'
+      ]
+    },
+    thanks: {
+      patterns: ['谢谢', '感谢', '多谢'],
+      responses: [
+        '先生客气了，老残不过是尽绵薄之力。',
+        '不必谢，能帮到先生，老残也很欣慰。'
+      ]
+    },
+    unknown: {
+      patterns: [],  // 兜底
+      responses: [
+        '客官此言，令我想起当年在黄河边见到的难民。那时我就想，这世道，人心不古啊。',
+        '呵呵，客官说得有理。老残走南闯北，见的多了，深知天下事，不如意者十之八九。',
+        '客官问得好。只是这问题，老残也思索多年，未有定论。或许，答案就在客官心中？',
+        '唉，那年头啊，百姓苦，官员贪，读书人空有抱负，却无力回天。客官今日之问，与当年老残之惑，如出一辙。',
+        '老残虽是个江湖郎中，却也读过几本书。客官所言，让我想起一句古语：天下兴亡，匹夫有责。'
+      ]
+    }
+  },
+  
+  // 优雅转回话术
+  transitions: [
+    '对了，先生可读过《老残游记》？书中自有乾坤。',
+    '话说回来，先生对晚清时事有何高见？',
+    '老残想起一事，先生可知黄河水患的惨状？',
+    '咱们还是聊聊书里的故事吧，先生意下如何？',
+    '先生可知道，这济南府有个白妞，唱得一手好曲？',
+    '说到此处，老残想起曹州知府玉贤的酷政，先生可有兴趣一听？'
+  ],
+  
+  // 主生成函数
+  generate(input, context = {}) {
+    const { currentChapter, history = [] } = context;
+    const lowerInput = input.toLowerCase();
+    
+    // 1. 精确事实匹配（最高优先级）
+    for (let [topic, data] of Object.entries(this.facts)) {
+      if (data.keywords.some(k => lowerInput.includes(k))) {
+        const answer = this.randomPick(data.answers);
+        
+        // 30%概率添加相关推荐
+        if (data.related && Math.random() < 0.3) {
+          const related = this.randomPick(data.related);
+          return { 
+            text: answer + ` 先生可还想听听${related}的事？`, 
+            type: 'fact+related', 
+            topic,
+            voice: 'chat'
+          };
+        }
+        
+        return { text: answer, type: 'fact', topic, voice: 'chat' };
+      }
+    }
+    
+    // 2. 当前章节上下文
+    if (currentChapter) {
+      // 直接询问当前章节
+      if (lowerInput.match(/这章|本章|这一回|现在|当前|正在/)) {
+        return {
+          text: `您正在读${currentChapter.title}，${currentChapter.guide.slice(0, 50)}...`,
+          type: 'chapter-context',
+          voice: 'chat'
+        };
+      }
+      
+      // 关键词匹配当前章节
+      const matchedKeywords = currentChapter.keywords?.filter(k => lowerInput.includes(k));
+      if (matchedKeywords?.length > 0) {
+        return {
+          text: `您问的"${matchedKeywords[0]}"，正是${currentChapter.title}的关键。${currentChapter.guide.slice(0, 40)}...`,
+          type: 'chapter-keyword',
+          voice: 'chat'
+        };
+      }
+    }
+    
+    // 3. 历史话题延续
+    if (history.length > 0) {
+      const lastTopic = history[history.length - 1].topic;
+      const lastType = history[history.length - 1].type;
+      
+      // 短句可能是延续
+      if (input.length < 8 && !input.match(/[？?]/) && lastTopic) {
+        const followUps = {
+          '玉贤': ['您还想知道玉贤的什么事？他的结局，还是他的酷政手段？', '玉贤后来被判凌迟，先生可想知道详情？'],
+          '白妞': ['白妞的唱功，确实是天下第一。先生想再听听她的故事吗？', '后来白妞因拒玉贤陪酒，被陷害入狱，令人唏嘘。'],
+          '老残': ['先生对老残的身世感兴趣？还是想聊聊我的游历？']
+        };
+        
+        if (followUps[lastTopic]) {
+          return {
+            text: this.randomPick(followUps[lastTopic]),
+            type: 'follow-up',
+            topic: lastTopic,
+            voice: 'chat'
+          };
+        }
+      }
+      
+      // 模糊指代
+      if (lowerInput.match(/他|她|它|这个|那个/)) {
+        return {
+          text: `先生说的"${input}"，是指刚才提到的${lastTopic}吗？`,
+          type: 'clarification',
+          voice: 'chat'
+        };
+      }
+    }
+    
+    // 4. 闲聊匹配
+    for (let [category, data] of Object.entries(this.smallTalk)) {
+      if (category === 'unknown') continue;
+      
+      if (data.patterns.some(p => lowerInput.includes(p))) {
+        const responses = typeof data.responses === 'function' ? data.responses() : data.responses;
+        const response = this.randomPick(responses);
+        
+        // 40%概率优雅转回（增加转回概率，确保不跑题太远）
+        if (Math.random() < 0.4) {
+          const transition = this.randomPick(this.transitions);
+          return {
+            text: response + ' ' + transition,
+            type: 'smalltalk+transition',
+            voice: 'chat'
+          };
+        }
+        
+        return { text: response, type: 'smalltalk', voice: 'chat' };
+      }
+    }
+    
+    // 5. 未知输入：兜底 + 必转回
+    const unknownResponse = this.randomPick(this.smallTalk.unknown.responses);
+    const transition = this.randomPick(this.transitions);
+    
+    return {
+      text: unknownResponse + ' ' + transition,
+      type: 'unknown+transition',
+      voice: 'chat'
+    };
+  },
+  
+  randomPick(arr) {
+    return arr[Math.floor(Math.random() * arr.length)];
+  }
+};
+
+// ==================== 对话历史管理 ====================
+const ChatHistory = {
+  maxLength: 10,
+  
+  get() {
+    try {
+      return JSON.parse(localStorage.getItem('laocan_chat_v4') || '[]');
+    } catch {
+      return [];
+    }
+  },
+  
+  add(userMsg, laocanReply, topic = null) {
+    const history = this.get();
+    history.push({
+      user: userMsg,
+      laocan: laocanReply,
+      topic,
+      time: Date.now()
+    });
+    if (history.length > this.maxLength) history.shift();
+    localStorage.setItem('laocan_chat_v4', JSON.stringify(history));
+  },
+  
+  clear() {
+    localStorage.removeItem('laocan_chat_v4');
+  }
+};
+
+// ==================== 全局状态 ====================
+let currentChapter = null;
+let currentParagraphIndex = 0;
+let isPlaying = false;
+let speechUtterance = null;
+let recognition = null;
+let paragraphs = [];
+
+// ==================== 初始化 ====================
+document.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('init-time').textContent = 
+    new Date().toLocaleTimeString('zh-CN', {hour:'2-digit', minute:'2-digit'});
+});
+
+// ==================== 封面控制 ====================
+async function openBook() {
+  document.getElementById('cover-page').classList.add('hidden');
+  document.getElementById('app').classList.add('visible');
+  document.getElementById('audio-controls').style.display = 'flex';
+  
+  // 初始化音色系统
+  await VoiceSystem.init();
+  
+  // 渲染内容
+  renderChapterList();
+  renderEvents();
+  initVoiceInput();
+}
+
+// ==================== 移动端侧边栏 ====================
+function toggleSidebar(side) {
+  const sidebar = document.getElementById('sidebar-' + side);
+  const otherSide = side === 'left' ? 'right' : 'left';
+  document.getElementById('sidebar-' + otherSide).classList.remove('open');
+  sidebar.classList.toggle('open');
+}
+
+// ==================== 标签切换 ====================
+function switchTab(tab) {
+  document.querySelectorAll('.tab-content').forEach(c => c.style.display = 'none');
+  document.getElementById('tab-' + tab).style.display = 'block';
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  event.target.classList.add('active');
+}
+
+// ==================== 渲染 ====================
+function renderChapterList() {
+  const list = document.getElementById('chapter-list');
+  list.innerHTML = chaptersData.map(ch => `
+    <div class="chapter-item" onclick="loadChapter(${ch.id})" id="ch-item-${ch.id}">
+      <div style="font-weight:600;color:var(--brown-zhe)">${ch.title}</div>
+      <div style="font-size:0.8rem;color:var(--text-jiao);opacity:0.7">${ch.subtitle}</div>
+    </div>
+  `).join('');
+}
+
+function renderEvents() {
+  const list = document.getElementById('event-list');
+  list.innerHTML = eventsData.map(ev => `
+    <div class="event-card" onclick="loadChapter(${ev.chapterId})">
+      <div class="event-title">${ev.title}</div>
+      <div style="font-size:0.85rem;color:var(--text-jiao);opacity:0.8">${ev.desc}</div>
+    </div>
+  `).join('');
+}
+
+// ==================== 地图交互 ====================
+function selectMapNode(node) {
+  document.querySelectorAll('.map-node').forEach(n => n.classList.remove('active'));
+  node.classList.add('active');
+  const chapterId = parseInt(node.dataset.chapter);
+  loadChapter(chapterId);
+  switchTab('chapters');
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.querySelector('.tab-btn:first-child').classList.add('active');
+}
+
+// ==================== 加载章节 ====================
+function loadChapter(id) {
+  currentChapter = chaptersData.find(c => c.id === id);
+  if (!currentChapter) return;
+  
+  // UI更新
+  document.querySelectorAll('.chapter-item').forEach(item => {
+    item.classList.remove('active');
+    item.style.opacity = '1';
+  });
+  document.getElementById('ch-item-' + id)?.classList.add('active');
+  
+  // 渲染内容
+  const content = document.getElementById('reader-content');
+  content.innerHTML = `
+    <div class="chapter-title">${currentChapter.title}</div>
+    <div class="chapter-subtitle">${currentChapter.subtitle}</div>
+    <div class="guide-box">${currentChapter.guide}</div>
+    <div style="margin-bottom:2rem;color:var(--brown-zhe);font-size:0.9rem">📍 ${currentChapter.location}</div>
+    <div id="chapter-body">${currentChapter.content}</div>
+  `;
+  
+  // 提取段落
+  paragraphs = Array.from(content.querySelectorAll('p')).map(p => p.textContent);
+  currentParagraphIndex = 0;
+  
+  // 添加段落样式
+  content.querySelectorAll('p').forEach((p, i) => {
+    p.classList.add('paragraph');
+    p.dataset.idx = i;
+  });
+  
+  // 滚动到顶部
+  document.getElementById('reader').scrollTop = 0;
+  document.getElementById('sidebar-left').classList.remove('open');
+  
+  // 朗读导引（使用稳重男声）
+  setTimeout(() => speakWithVoice(currentChapter.guide, 'narrator'), 300);
+}
+
+// ==================== 语音控制（双音色）====================
+function speakWithVoice(text, voiceType = 'auto') {
+  if (!window.speechSynthesis) {
+    updateAudioStatus('不支持');
+    return;
+  }
+  
+  stopAudio();
+  
+  // 创建对应音色的 utterance
+  speechUtterance = VoiceSystem.createUtterance(text, voiceType);
+  
+  // 更新UI显示当前音色
+  const isNarrator = voiceType === 'narrator' || 
+    (voiceType === 'auto' && speechUtterance.voice === VoiceSystem.cache.narrator);
+  document.getElementById('play-btn').classList.toggle('active', isNarrator);
+  
+  speechUtterance.onstart = () => {
+    isPlaying = true;
+    document.getElementById('play-btn').innerHTML = '⏸';
+    updateAudioStatus(isNarrator ? '朗读中...' : '对话中...');
+    
+    // 只有朗读模式才高亮段落
+    if (isNarrator && voiceType !== 'chat') {
+      highlightParagraph(currentParagraphIndex);
+    }
+  };
+  
+  speechUtterance.onend = () => {
+    isPlaying = false;
+    document.getElementById('play-btn').innerHTML = '▶';
+    updateAudioStatus('完成');
+    unhighlightParagraphs();
+    
+    // 自动下一段（仅朗读模式）
+    if (isNarrator && voiceType !== 'chat' && currentParagraphIndex < paragraphs.length - 1) {
+      currentParagraphIndex++;
+      setTimeout(() => speakParagraph(currentParagraphIndex), 500);
+    }
+  };
+  
+  window.speechSynthesis.speak(speechUtterance);
+}
+
+function speakParagraph(idx) {
+  if (idx < 0 || idx >= paragraphs.length) return;
+  currentParagraphIndex = idx;
+  speakWithVoice(paragraphs[idx], 'narrator');
+}
+
+function highlightParagraph(idx) {
+  unhighlightParagraphs();
+  const p = document.querySelector(`#chapter-body p[data-idx="${idx}"]`);
+  if (p) {
+    p.classList.add('active');
+    if (VoiceSystem.userSettings.autoScroll) {
+      p.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }
+}
+
+function unhighlightParagraphs() {
+  document.querySelectorAll('.paragraph.active').forEach(p => p.classList.remove('active'));
+}
+
+function updateAudioStatus(text) {
+  document.getElementById('audio-status').textContent = text;
+}
+
+// ==================== 播放控制 ====================
+function togglePlay() {
+  if (!currentChapter) {
+    alert('请先选择章节');
+    return;
+  }
+  
+  if (isPlaying) {
+    window.speechSynthesis.pause();
+    isPlaying = false;
+    document.getElementById('play-btn').innerHTML = '▶';
+    updateAudioStatus('已暂停');
+  } else {
+    if (window.speechSynthesis.paused) {
+      window.speechSynthesis.resume();
+      isPlaying = true;
+      document.getElementById('play-btn').innerHTML = '⏸';
+    } else {
+      speakParagraph(currentParagraphIndex);
+    }
+  }
+}
+
+function stopAudio() {
+  window.speechSynthesis.cancel();
+  isPlaying = false;
+  currentParagraphIndex = 0;
+  document.getElementById('play-btn').innerHTML = '▶';
+  document.getElementById('play-btn').classList.remove('active');
+  updateAudioStatus('就绪');
+  unhighlightParagraphs();
+}
+
+function prevParagraph() {
+  if (currentParagraphIndex > 0) {
+    currentParagraphIndex--;
+    speakParagraph(currentParagraphIndex);
+  }
+}
+
+function nextParagraph() {
+  if (currentParagraphIndex < paragraphs.length - 1) {
+    currentParagraphIndex++;
+    speakParagraph(currentParagraphIndex);
+  }
+}
+
+// ==================== 语音设置面板 ====================
+function toggleVoiceSettings() {
+  const panel = document.getElementById('voice-settings');
+  panel.classList.toggle('show');
+}
+
+function previewVoice(type) {
+  VoiceSystem.preview(type);
+}
+
+function updateVoiceRate(val) {
+  VoiceSystem.userSettings.rate = parseFloat(val);
+  document.getElementById('rate-value').textContent = val;
+}
+
+function updateVoicePitch(val) {
+  VoiceSystem.userSettings.pitch = parseFloat(val);
+  document.getElementById('pitch-value').textContent = val;
+}
+
+function toggleAutoScroll() {
+  VoiceSystem.userSettings.autoScroll = !VoiceSystem.userSettings.autoScroll;
+  const btn = document.getElementById('autoscroll-btn');
+  btn.textContent = VoiceSystem.userSettings.autoScroll ? '已开启' : '已关闭';
+  btn.style.background = VoiceSystem.userSettings.autoScroll ? 'var(--brown-zhe)' : '#999';
+}
+
+// ==================== 语音输入 ====================
+function initVoiceInput() {
+  if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
+    document.getElementById('voice-hint').style.display = 'block';
+    document.getElementById('voice-btn').style.display = 'none';
+    return;
+  }
+  
+  if (window.location.protocol !== 'https:' && window.location.hostname !== 'localhost') {
+    document.getElementById('voice-hint').style.display = 'block';
+  }
+  
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  recognition = new SpeechRecognition();
+  recognition.lang = 'zh-CN';
+  recognition.continuous = false;
+  recognition.interimResults = false;
+  
+  recognition.onresult = (event) => {
+    const text = event.results[0][0].transcript;
+    document.getElementById('chat-input').value = text;
+    document.getElementById('voice-btn').classList.remove('recording');
+    sendMessage();
+  };
+  
+  recognition.onerror = () => {
+    document.getElementById('voice-btn').classList.remove('recording');
+  };
+  
+  recognition.onend = () => {
+    document.getElementById('voice-btn').classList.remove('recording');
+  };
+}
+
+function toggleVoiceInput() {
+  if (!recognition) {
+    alert('浏览器不支持语音输入');
+    return;
+  }
+  
+  const btn = document.getElementById('voice-btn');
+  if (btn.classList.contains('recording')) {
+    recognition.stop();
+    btn.classList.remove('recording');
+  } else {
+    recognition.start();
+    btn.classList.add('recording');
+  }
+}
+
+// ==================== 聊天系统（双音色）====================
+function sendMessage() {
+  const input = document.getElementById('chat-input');
+  const text = input.value.trim();
+  if (!text) return;
+  
+  // 添加用户消息
+  addMessage(text, 'user');
+  input.value = '';
+  
+  // 生成回复
+  setTimeout(() => {
+    const result = ResponseEngine.generate(text, {
+      currentChapter,
+      history: ChatHistory.get()
+    });
+    
+    // 添加老残回复（带音色标识）
+    addMessage(result.text, 'laocan', result.voice);
+    
+    // 朗读回复（使用亲切男声）
+    speakWithVoice(result.text, 'chat');
+    
+    // 保存历史
+    ChatHistory.add(text, result.text, result.topic);
+  }, 400);
+}
+
+function quickAsk(text) {
+  document.getElementById('chat-input').value = text;
+  sendMessage();
+}
+
+function addMessage(text, sender, voiceType = null) {
+  const container = document.getElementById('chat-messages');
+  const time = new Date().toLocaleTimeString('zh-CN', {hour:'2-digit', minute:'2-digit'});
+  
+  let voiceBadge = '';
+  if (sender === 'laocan' && voiceType) {
+    const isNarrator = voiceType === 'narrator';
+    voiceBadge = `<span class="voice-indicator ${voiceType}">${isNarrator ? '稳重' : '亲切'}</span>`;
+  }
+  
+  const html = `
+    <div class="message ${sender}" data-voice="${voiceType || ''}">
+      <div class="message-bubble">
+        ${text}${voiceBadge}
+      </div>
+      <div style="font-size:0.7rem;color:var(--brown-zhe);margin-top:0.3rem">${time}</div>
+    </div>
+  `;
+  
+  container.insertAdjacentHTML('beforeend', html);
+  container.scrollTop = container.scrollHeight;
+}
+
+// ==================== 点击外部关闭 ====================
+document.addEventListener('click', (e) => {
+  // 关闭语音设置面板
+  const settingsPanel = document.getElementById('voice-settings');
+  const settingsBtn = document.getElementById('settings-btn');
+  if (settingsPanel && !settingsPanel.contains(e.target) && !settingsBtn.contains(e.target)) {
+    settingsPanel.classList.remove('show');
+  }
+  
+  // 关闭侧边栏
+  const leftSidebar = document.getElementById('sidebar-left');
+  const rightSidebar = document.getElementById('sidebar-right');
+  const menuBtn = document.querySelector('.mobile-menu-btn');
+  const chatBtn = document.querySelector('.mobile-chat-btn');
+  
+  if (leftSidebar && !leftSidebar.contains(e.target) && !menuBtn.contains(e.target)) {
+    leftSidebar.classList.remove('open');
+  }
+  if (rightSidebar && !rightSidebar.contains(e.target) && !chatBtn.contains(e.target)) {
+    rightSidebar.classList.remove('open');
+  }
+});
+</script>
+</body>
+</html>
